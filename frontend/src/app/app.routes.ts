@@ -83,6 +83,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/decisions/decisions.component').then((m) => m.DecisionsComponent),
       },
       {
+        path: 'assistente',
+        title: 'Assistente · Assistente CG',
+        loadComponent: () => import('./features/assistant/assistant.component').then((m) => m.AssistantComponent),
+      },
+      {
+        path: 'revisao',
+        title: 'Revisão · Assistente CG',
+        loadComponent: () => import('./features/reviews/review.component').then((m) => m.ReviewComponent),
+      },
+      {
         path: 'configuracoes',
         title: 'Configurações · Assistente CG',
         loadComponent: () =>

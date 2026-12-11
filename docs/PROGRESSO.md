@@ -106,9 +106,45 @@
 - Juros de dívidas não são lançados automaticamente; o saldo é o que o usuário informa e os pagamentos abatem.
 - A estimativa de quitação assume juros e pagamento constantes.
 - Busca do diário é por substring nos últimos 90 dias (sem índice full-text).
-- Revisão semanal/mensal continua planejada para a Fase 4.
+- Revisão semanal/mensal entregue na Fase 4.
 
-## Fase 4 — Inteligência artificial (próxima)
+## Fase 4 — Inteligência artificial ✅ (2026-12-11)
 
-Assistente contextual com provedor substituível, memória estruturada, ferramentas internas (sem SQL livre),
-planejamento, análise de decisões e revisões periódicas.
+### Implementado
+
+- **Revisão semanal/mensal** (`/revisao`, `GET /api/reviews`): tarefas concluídas/criadas, hábitos (cumpridos ÷
+  programados), agenda, dinheiro efetivamente pago/recebido (e total do mês), estudos, treinos e sono, humor,
+  decisões e objetivos, com comparação ao período anterior e uma lista objetiva do que pede atenção. Campos sem
+  registro ficam vazios, nunca zero inventado.
+- **Assistente** (`/assistente`): conversas com histórico, sugestões, nome das fontes consultadas em cada resposta.
+  - Provedor substituível (`AiProvider`); adaptador Anthropic com SDK oficial, `claude-opus-5-5`, esforço
+    configurável e fallback do servidor em caso de recusa.
+  - 13 ferramentas internas de leitura (painel, tarefas, agenda, finanças, estudos, carreira, saúde, diário,
+    objetivos, hábitos, decisões, revisão, memória) e 3 de proposta (criar tarefa, planejar tarefa, guardar memória).
+  - Ações propostas ficam pendentes e só executam com confirmação, usando as mesmas validações das telas.
+  - Memória estruturada (preferência, fato, rotina, contexto), visível, editável, limite de 100 itens.
+  - Instruções do sistema: dados antes de afirmar, fato × interpretação, sem recomendação de investimento sem
+    contexto, sem operação financeira, saúde sem cobrança, texto das ferramentas tratado como dado.
+  - Limite de mensagens por hora por usuário; erros do provedor viram mensagens claras (sem vazar conteúdo em log).
+- Exportação de dados inclui conversas, mensagens, memória e ações.
+
+### Testes
+
+- Backend: 75 testes (9 novos). O assistente é testado com um provedor roteirizado: leitura de dados reais via
+  ferramentas, proposta sem execução, confirmação/recusa, conflito ao confirmar duas vezes, isolamento entre
+  usuários, histórico, erros de ferramenta, limite de rodadas, recusa do modelo, falha do provedor, memória no
+  prompt, exportação e modo desativado. O corpo enviado à Anthropic é verificado sem rede.
+- Frontend: 28 testes (rotas da API do assistente e da revisão, comparação com período anterior).
+- Navegador: conversa, proposta e confirmação (com `DEV_SCRIPTED_AI`), memória, revisão semanal e mensal.
+
+### Limitações conhecidas
+
+- Nenhuma chamada real à API da Anthropic foi feita nos testes (sem chave no ambiente e para não gerar custo).
+  O formato da requisição é verificado localmente; a primeira conversa real deve ser acompanhada.
+- Resposta não é transmitida em streaming: a interface espera a resposta completa (pode levar até ~1 min).
+- O limite de mensagens por hora fica em memória (instância única).
+- Entre mensagens só o texto visível volta ao modelo; o raciocínio interno de turnos anteriores não é reenviado.
+
+## Fase 5 — Telegram (próxima)
+
+Bot com pareamento seguro, comandos, conversa com o assistente e notificações, sobre os mesmos dados.

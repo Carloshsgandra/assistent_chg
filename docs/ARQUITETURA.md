@@ -35,7 +35,8 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
 | `career` | Competências com histórico, trajetória/portfólio, salário | 3 |
 | `health` | Treinos, sono, referências opcionais | 3 |
 | `journal`, `decisions` | Diário pessoal; registro e revisão de decisões | 3 |
-| `assistant` | IA com provedor substituível, memória estruturada, ferramentas | 4 |
+| `reviews` | Revisão semanal/mensal determinística (somente leitura) | 4 |
+| `assistant` | IA com provedor substituível (`AiProvider`), ferramentas internas, ações confirmadas, memória | 4 |
 | `telegram`, `notifications` | Bot, pareamento, notificações | 5 |
 
 ### Regras de dependência
@@ -46,6 +47,9 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
   implementa (`GoalTaskStatsAdapter`); assim `goals` não conhece `tasks`.
 - Alertas do painel: `dashboard` define a porta `AlertSource`; `finance`, `studies` e `decisions` a implementam.
   O painel recebe todas as implementações por injeção e não conhece esses módulos.
+- Assistente: o modelo só conversa com `AssistantTools`, que chama serviços públicos dos módulos com o id do
+  usuário autenticado (nunca escolhido pelo modelo). Escrita passa por `ActionService`: proposta validada,
+  status PENDING, execução só em `confirm`. O SDK da Anthropic fica isolado em `AnthropicProvider`.
 - Propriedade dos dados: toda busca é `findByIdAndUserId`; recurso de outro usuário responde 404.
 - Dados pessoais: todo módulo que guarda dados do usuário implementa `PersonalDataExporter` e referencia
   `users(id)` com `ON DELETE CASCADE`, garantindo que exportação e exclusão de conta continuem completas.
@@ -115,6 +119,10 @@ src/app/
 | Recorrência de agenda expandida em consulta | Sem linhas por ocorrência; exceções em tabela própria | Sim |
 | Imagens em `bytea` com verificação de assinatura | Backup único e sem serviço extra; tipo validado pelo conteúdo, não pela extensão | Sim |
 | Revisão semanal na Fase 4 | Faz mais sentido com análise da IA sobre os dados reais | Sim |
+| Revisão calculada sem IA | Números são fatos verificáveis; a IA só interpreta quando pedida | Sim |
+| Anthropic via SDK oficial, laço de ferramentas manual | Permite bloquear escrita até a confirmação humana; provedor isolado atrás de `AiProvider` | Sim |
+| Só texto visível persistido | Evita guardar blocos internos do provedor; reenvio sem raciocínio antigo é aceito pela API | Sim |
+| Requisição síncrona, sem streaming | Simplicidade; timeout de 3 min | Sim (trocar por SSE) |
 | Valor previsto e pago em colunas separadas | O escopo exige distinguir registrado, previsto e pago; `paid_amount`/`paid_date` são nulos juntos (CHECK) | Sim |
 | Juros de dívida não automáticos | Sem extrato bancário, lançar juros estimados criaria dado inventado | Sim |
 | Saúde sem alertas nem sequências | O escopo pede evitar cobrança excessiva | Sim |

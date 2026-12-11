@@ -3,9 +3,10 @@
 Sistema operacional pessoal: uma central de comando para organizar rotina, metas, finanças, estudos e carreira,
 com um assistente de IA crítico e objetivo — acessível pelo Web App e, futuramente, pelo Telegram, sobre os mesmos dados.
 
-> **Estado atual: Fase 3 — Desenvolvimento pessoal concluída.** Além da fundação e da organização pessoal
-> (tarefas, agenda, hábitos, objetivos, painel), o Web App tem finanças (previsto × pago, limites, dívidas,
-> caixinhas), estudos, carreira, treino e sono, diário e registro de decisões. Tudo alimentado só por dados reais.
+> **Estado atual: Fase 4 — Inteligência artificial concluída.** Além da organização (tarefas, agenda, hábitos,
+> objetivos, painel) e do desenvolvimento pessoal (finanças, estudos, carreira, saúde, diário, decisões), há revisão
+> semanal/mensal e um assistente com IA que consulta seus dados reais e só propõe ações — você confirma.
+> O assistente é opcional: sem `ANTHROPIC_API_KEY` ele fica desativado e o resto funciona.
 > Veja [docs/PROGRESSO.md](docs/PROGRESSO.md) para o que existe e o que vem a seguir.
 
 ## Stack
@@ -172,6 +173,30 @@ Desenvolvimento pessoal (Fase 3) — mesmas regras (Bearer, dados só do própri
 | GET/POST/PUT/DELETE | `/api/journal/entries[/{id}]?kind=&q=&from=&to=`; GET `/api/journal/insights` | Diário e médias de humor/energia |
 | GET/POST/PUT/DELETE | `/api/decisions[/{id}]?status=` | Decisões: contexto, alternativas, decisão, revisão; fatos separados de interpretação |
 
+Inteligência artificial (Fase 4) — mesmas regras:
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET    | `/api/reviews?period=WEEK\|MONTH&date=` | Revisão do período (segunda a domingo ou mês) com o período anterior; só dados registrados |
+| GET    | `/api/assistant/status` | Se a IA está configurada no servidor e qual modelo |
+| POST   | `/api/assistant/chat` | `{conversationId?, message}` → resposta, ferramentas consultadas e ações propostas |
+| GET/DELETE | `/api/assistant/conversations[/{id}]` | Conversas (só o texto visível é guardado) |
+| GET    | `/api/assistant/actions?status=` | Ações propostas pelo assistente |
+| POST   | `/api/assistant/actions/{id}/confirm`, `/reject` | Executa (com as regras normais) ou recusa a ação |
+| GET/POST/PUT/DELETE | `/api/assistant/memories[/{id}]` | Memória estruturada (fatos curtos, editáveis) |
+
+### Assistente com IA
+
+- Provedor: Anthropic (SDK oficial Java), modelo `claude-opus-5-5` por padrão. Configuração em `.env`:
+  `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_EFFORT`, `ASSISTANT_MAX_MESSAGES_PER_HOUR`.
+- A chave fica só no backend. Sem ela, `/api/assistant/chat` responde 503 `AI_NOT_CONFIGURED`.
+- **Privacidade:** ao conversar, os dados que o assistente consultar para responder são enviados à Anthropic.
+- O modelo não acessa o banco nem gera SQL: ele pede ferramentas internas (somente leitura) que chamam os
+  serviços de cada módulo com o usuário autenticado. Criar/planejar tarefa e guardar memória viram
+  **propostas** que só são executadas quando você confirma.
+- Teste local da interface sem chave (roteiro fixo, sem IA, só em dev):
+  `DEV_SCRIPTED_AI=true ./mvnw spring-boot:test-run`.
+
 O painel (`/api/dashboard`) também recebe alertas de finanças (contas vencidas/próximas, limite estourado),
 estudos (provas em 3 dias, revisões) e decisões a revisar. Saúde não gera alertas, de propósito.
 
@@ -197,4 +222,5 @@ docker compose exec -T postgres pg_restore -U assistente -d assistente_cg --clea
 - Refresh tokens armazenados apenas como hash SHA-256.
 - Limite de tentativas de login; resposta idêntica para e-mail inexistente e senha errada.
 - Segredos só em variáveis de ambiente; nada de tokens no frontend ou no repositório.
-- Logs sem senhas, tokens ou corpos de requisição.
+- Logs sem senhas, tokens ou corpos de requisição (inclusive erros do provedor de IA).
+- IA: chave só no servidor, ferramentas internas sem SQL, ações sensíveis só com confirmação, limite de mensagens por hora.

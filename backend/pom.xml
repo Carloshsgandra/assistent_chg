@@ -17,6 +17,7 @@
 		<java.version>21</java.version>
 		<embedded-postgres.version>2.2.3</embedded-postgres.version>
 		<embedded-postgres-binaries.version>18.7.0</embedded-postgres-binaries.version>
+		<anthropic-java.version>3.16.0</anthropic-java.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -50,6 +51,12 @@
 		<dependency>
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
+		<!-- SDK oficial da Anthropic: usado apenas pelo adaptador assistant/AnthropicProvider. -->
+		<dependency>
+			<groupId>com.anthropic</groupId>
+			<artifactId>anthropic-java</artifactId>
+			<version>${anthropic-java.version}</version>
 		</dependency>
 
 		<dependency>

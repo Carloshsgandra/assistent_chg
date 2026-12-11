@@ -62,6 +62,16 @@ app:
     login-rate-limit:
       max-failures: 5
       window: PT15M
+  assistant:
+    # Vazio = assistente desativado. Nunca coloque a chave no repositório nem no frontend.
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${ASSISTANT_MODEL:claude-opus-5-5}
+    effort: ${ASSISTANT_EFFORT:medium}
+    max-tokens: 16000
+    max-tool-rounds: 8
+    history-messages: 20
+    timeout: PT3M
+    max-messages-per-hour: ${ASSISTANT_MAX_MESSAGES_PER_HOUR:30}
 
 logging:
   level:
