@@ -65,6 +65,50 @@
 - Sem arrastar e soltar na agenda; sem notificações (Fase 5).
 - Imagens ficam no banco (simples para backup); volume alto pediria armazenamento de objetos.
 
-## Fase 3 — Desenvolvimento pessoal (próxima)
+## Fase 3 — Desenvolvimento pessoal ✅ (2026-12-11)
 
-Finanças, faculdade e estudos, carreira, treino e saúde, diário e decisões.
+### Implementado
+
+- **Finanças** (`/financas`): receitas e despesas com **valor previsto** e **valor/data efetivamente pagos**
+  separados; status pago/pendente/atrasado; categorias personalizadas (conjunto básico só quando pedido);
+  despesas fixas copiáveis para o mês seguinte (idempotente, dia ajustado ao tamanho do mês); limites por
+  categoria e mês; dívidas com saldo, juros ao mês e estimativa de quitação (avisa quando o pagamento não cobre os
+  juros); caixinhas (reserva, meta, compra) com depósitos/retiradas e valor mensal sugerido para o prazo; resumo
+  mensal com saldo realizado × projetado, gastos por categoria, histórico de 6 meses e contas dos próximos 7 dias.
+  Nenhuma recomendação de investimento, nenhuma conexão bancária, nenhuma senha bancária.
+- **Estudos** (`/estudos`): disciplinas e áreas (as áreas de programação do escopo podem ser criadas com um clique,
+  sem nível pré-preenchido), provas/trabalhos com peso e nota (média ponderada 0–10), sessões de estudo, meta
+  semanal em minutos, revisões espaçadas (1, 7, 30 dias), materiais com link e visão de 8 semanas.
+- **Carreira** (`/carreira`): competências técnicas/comportamentais com nível 1–5 e histórico de autoavaliação,
+  projetos/certificações/cursos/experiências/conquistas/preparação de entrevistas com marcação de portfólio e
+  histórico de salário recebido × pretendido (salário futuro não conta como atual).
+- **Saúde** (`/saude`): treinos e sono com referências opcionais. Sem sequência, sem alerta e sem cobrança —
+  conforme o escopo.
+- **Diário** (`/diario`): registros por tipo, humor e energia opcionais, busca por texto, médias de 30 dias.
+- **Decisões** (`/decisoes`): contexto, problema, alternativas, decisão, justificativa e data de revisão; na
+  revisão, **o que aconteceu (fatos)** fica em campo separado de **o que se conclui (interpretação)**. O backend
+  exige a descrição da decisão para marcá-la como decidida e o resultado para marcá-la como revisada.
+- **Painel**: alertas de contas vencidas/próximas, limite de categoria estourado, provas em até 3 dias, avaliações
+  vencidas sem registro, revisões de estudo e decisões na data de revisão (porta `AlertSource`).
+- Exportação de dados inclui todas as novas seções; exclusão de conta remove tudo em cascata.
+
+### Testes
+
+- Backend: 66 testes (unitários de quitação de dívida + integração por módulo: regras, validação, isolamento
+  entre usuários, exportação, alertas no painel), PostgreSQL real embarcado.
+- Frontend: 24 testes (Vitest), incluindo formatação monetária e navegação entre meses.
+- Verificação no navegador (dev local): categorias e limite, lançamento pago e fixo, caixinha com valor mensal
+  sugerido, dívida com aviso de juros, áreas de programação, sessão com revisões, competência, salário, treino,
+  sono, diário, decisão com revisão vencida e alertas no painel.
+
+### Limitações conhecidas
+
+- Juros de dívidas não são lançados automaticamente; o saldo é o que o usuário informa e os pagamentos abatem.
+- A estimativa de quitação assume juros e pagamento constantes.
+- Busca do diário é por substring nos últimos 90 dias (sem índice full-text).
+- Revisão semanal/mensal continua planejada para a Fase 4.
+
+## Fase 4 — Inteligência artificial (próxima)
+
+Assistente contextual com provedor substituível, memória estruturada, ferramentas internas (sem SQL livre),
+planejamento, análise de decisões e revisões periódicas.

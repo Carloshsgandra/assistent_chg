@@ -3,9 +3,9 @@
 Sistema operacional pessoal: uma central de comando para organizar rotina, metas, finanças, estudos e carreira,
 com um assistente de IA crítico e objetivo — acessível pelo Web App e, futuramente, pelo Telegram, sobre os mesmos dados.
 
-> **Estado atual: Fase 2 — Organização pessoal concluída.** Além da fundação (autenticação, perfil, privacidade),
-> o Web App tem tarefas com prioridades do dia, agenda com rotina recorrente, hábitos, objetivos com Vision Board
-> e um painel diário alimentado só por dados reais.
+> **Estado atual: Fase 3 — Desenvolvimento pessoal concluída.** Além da fundação e da organização pessoal
+> (tarefas, agenda, hábitos, objetivos, painel), o Web App tem finanças (previsto × pago, limites, dívidas,
+> caixinhas), estudos, carreira, treino e sono, diário e registro de decisões. Tudo alimentado só por dados reais.
 > Veja [docs/PROGRESSO.md](docs/PROGRESSO.md) para o que existe e o que vem a seguir.
 
 ## Stack
@@ -142,6 +142,38 @@ Organização pessoal (Fase 2) — todas exigem Bearer e só enxergam dados do p
 | POST/PUT/DELETE | `/api/goals/{id}/milestones[/{milestoneId}]` | Marcos |
 | PUT/DELETE | `/api/goals/{id}/image` | Imagem do Vision Board (multipart `file`; JPEG/PNG/WebP, ≤ 5 MB, validada pelo conteúdo) |
 | GET    | `/api/images/{id}` | Baixa imagem própria (o frontend usa blob, pois exige Bearer) |
+
+Desenvolvimento pessoal (Fase 3) — mesmas regras (Bearer, dados só do próprio usuário):
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET    | `/api/finance/summary?month=YYYY-MM` | Resumo do mês: receitas/despesas (previsto × realizado), saldos, categorias × limites, 6 meses, contas próximas |
+| GET/POST/PUT/DELETE | `/api/finance/categories[/{id}]`; POST `/api/finance/categories/defaults` | Categorias (padrão só quando pedido) |
+| GET    | `/api/finance/transactions?month=&kind=&categoryId=&status=PAID\|PENDING` | Lançamentos |
+| POST/PUT/DELETE | `/api/finance/transactions[/{id}]` | Lançamento com valor previsto e, se pago, valor e data efetivos |
+| POST   | `/api/finance/transactions/{id}/pay`, `/unpay` | Marca pago (valor/data opcionais) / desfaz |
+| POST   | `/api/finance/months/{month}/copy-fixed` | Copia as despesas fixas do mês anterior (idempotente) |
+| GET/PUT | `/api/finance/budgets/{month}`; POST `/copy-previous` | Limites por categoria |
+| GET/POST/PUT/DELETE | `/api/finance/debts[/{id}]`; POST `/{id}/payments` | Dívidas com estimativa de quitação; pagamento vira despesa paga |
+| GET/POST/PUT/DELETE | `/api/finance/savings[/{id}]`; POST/DELETE `/{id}/moves[/{moveId}]` | Caixinhas com valor mensal sugerido |
+| GET    | `/api/studies/overview` | Semana × meta, revisões pendentes, entregas em 30 dias, 8 semanas, lacunas |
+| GET/POST/PUT/DELETE | `/api/studies/subjects[/{id}]`; POST `/subjects/programming-areas` | Disciplinas e áreas de estudo |
+| GET/POST/PUT/DELETE | `/api/studies/assessments[/{id}]` | Provas e trabalhos (peso, nota, nota máxima) |
+| GET/POST/PUT/DELETE | `/api/studies/sessions[/{id}]` | Sessões (opção de agendar revisões em 1, 7 e 30 dias) |
+| GET    | `/api/studies/reviews`; POST `/reviews/{id}/complete` | Revisões vencidas / marcar feita |
+| GET/POST/PUT/DELETE | `/api/studies/materials[/{id}]` | Materiais com link |
+| GET    | `/api/career/overview` | Lacunas, projetos, certificações, salário atual × pretendido |
+| GET/POST/PUT/DELETE | `/api/career/skills[/{id}]` | Competências (nível 1–5 com histórico) |
+| GET/POST/PUT/DELETE | `/api/career/entries[/{id}]?kind=` | Projetos, certificações, cursos, experiências, conquistas, entrevistas |
+| GET/POST/PUT/DELETE | `/api/career/salaries[/{id}]` | Histórico salarial (recebido/pretendido) |
+| GET    | `/api/health/overview`; PUT `/api/health/settings` | Treinos e sono da semana; referências opcionais |
+| GET/POST/PUT/DELETE | `/api/health/workouts[/{id}]` | Treinos |
+| GET/PUT/DELETE | `/api/health/sleep`, `/api/health/sleep/{id}` | Sono (uma noite por data; PUT substitui) |
+| GET/POST/PUT/DELETE | `/api/journal/entries[/{id}]?kind=&q=&from=&to=`; GET `/api/journal/insights` | Diário e médias de humor/energia |
+| GET/POST/PUT/DELETE | `/api/decisions[/{id}]?status=` | Decisões: contexto, alternativas, decisão, revisão; fatos separados de interpretação |
+
+O painel (`/api/dashboard`) também recebe alertas de finanças (contas vencidas/próximas, limite estourado),
+estudos (provas em 3 dias, revisões) e decisões a revisar. Saúde não gera alertas, de propósito.
 
 Erros seguem o padrão RFC 9457 (`application/problem+json`) com um campo `code` estável e, em validações, `errors` por campo.
 

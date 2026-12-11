@@ -68,6 +68,21 @@ export const routes: Routes = [
         loadComponent: () => import('./features/career/career.component').then((m) => m.CareerComponent),
       },
       {
+        path: 'saude',
+        title: 'Saúde · Assistente CG',
+        loadComponent: () => import('./features/health/health.component').then((m) => m.HealthComponent),
+      },
+      {
+        path: 'diario',
+        title: 'Diário · Assistente CG',
+        loadComponent: () => import('./features/journal/journal.component').then((m) => m.JournalComponent),
+      },
+      {
+        path: 'decisoes',
+        title: 'Decisões · Assistente CG',
+        loadComponent: () => import('./features/decisions/decisions.component').then((m) => m.DecisionsComponent),
+      },
+      {
         path: 'configuracoes',
         title: 'Configurações · Assistente CG',
         loadComponent: () =>

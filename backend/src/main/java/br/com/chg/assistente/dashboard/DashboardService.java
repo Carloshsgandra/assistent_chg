@@ -44,15 +44,17 @@ public class DashboardService {
 	private final HabitService habits;
 	private final GoalService goals;
 	private final Clock clock;
+	private final List<AlertSource> alertSources;
 
 	public DashboardService(UserService users, TaskService tasks, EventService events, HabitService habits,
-			GoalService goals, Clock clock) {
+			GoalService goals, Clock clock, List<AlertSource> alertSources) {
 		this.users = users;
 		this.tasks = tasks;
 		this.events = events;
 		this.habits = habits;
 		this.goals = goals;
 		this.clock = clock;
+		this.alertSources = alertSources;
 	}
 
 	@Transactional(readOnly = true)
@@ -93,6 +95,7 @@ public class DashboardService {
 			.toList();
 
 		List<Alert> alerts = alerts(today, overdue.size(), open.size(), priorities.size(), load, activeGoals);
+		alertSources.forEach(source -> alerts.addAll(source.alerts(userId, today)));
 
 		return new DashboardResponse(today, todayEvents, priorities,
 				todayWithoutPriorities.stream().limit(LIST_LIMIT).toList(), todayWithoutPriorities.size(),

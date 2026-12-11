@@ -30,7 +30,11 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
 | `habits` | Hábitos, marcações, estatísticas | 2 |
 | `goals`, `images` | Objetivos, marcos, Vision Board, imagens validadas | 2 |
 | `dashboard` | Agregação de leitura do dia (somente leitura, usa os serviços dos outros módulos) | 2 |
-| `finance`, `education`, `career`, `health`, `journal`, `decisions` | Desenvolvimento pessoal | 3 |
+| `finance` | Lançamentos previsto × pago, categorias, limites, dívidas, caixinhas, resumo | 3 |
+| `studies` | Disciplinas, avaliações, sessões, revisões espaçadas, materiais | 3 |
+| `career` | Competências com histórico, trajetória/portfólio, salário | 3 |
+| `health` | Treinos, sono, referências opcionais | 3 |
+| `journal`, `decisions` | Diário pessoal; registro e revisão de decisões | 3 |
 | `assistant` | IA com provedor substituível, memória estruturada, ferramentas | 4 |
 | `telegram`, `notifications` | Bot, pareamento, notificações | 5 |
 
@@ -40,6 +44,8 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
 - `auth` depende de `users`; `users` não depende de `auth`.
 - Inversão de dependência quando a seta apontaria para trás: `goals` define a porta `GoalTaskStats`, que `tasks`
   implementa (`GoalTaskStatsAdapter`); assim `goals` não conhece `tasks`.
+- Alertas do painel: `dashboard` define a porta `AlertSource`; `finance`, `studies` e `decisions` a implementam.
+  O painel recebe todas as implementações por injeção e não conhece esses módulos.
 - Propriedade dos dados: toda busca é `findByIdAndUserId`; recurso de outro usuário responde 404.
 - Dados pessoais: todo módulo que guarda dados do usuário implementa `PersonalDataExporter` e referencia
   `users(id)` com `ON DELETE CASCADE`, garantindo que exportação e exclusão de conta continuem completas.
@@ -109,3 +115,7 @@ src/app/
 | Recorrência de agenda expandida em consulta | Sem linhas por ocorrência; exceções em tabela própria | Sim |
 | Imagens em `bytea` com verificação de assinatura | Backup único e sem serviço extra; tipo validado pelo conteúdo, não pela extensão | Sim |
 | Revisão semanal na Fase 4 | Faz mais sentido com análise da IA sobre os dados reais | Sim |
+| Valor previsto e pago em colunas separadas | O escopo exige distinguir registrado, previsto e pago; `paid_amount`/`paid_date` são nulos juntos (CHECK) | Sim |
+| Juros de dívida não automáticos | Sem extrato bancário, lançar juros estimados criaria dado inventado | Sim |
+| Saúde sem alertas nem sequências | O escopo pede evitar cobrança excessiva | Sim |
+| Decisão: `outcome` (fatos) ≠ `lessons` (interpretação) | Separar fato de interpretação, como pede o escopo | Sim |

@@ -41,6 +41,9 @@ export class ShellComponent {
     { section: 'Desenvolvimento', path: '/financas', label: 'Finanças', icon: 'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6', exact: false },
     { path: '/estudos', label: 'Estudos', icon: 'M2 6l10-4 10 4-10 4L2 6zM6 8v6c0 1.7 2.7 3 6 3s6-1.3 6-3V8M22 6v6', exact: false },
     { path: '/carreira', label: 'Carreira', icon: 'M4 7h16a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zM9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18', exact: false },
+    { path: '/saude', label: 'Saúde', icon: 'M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 000-7.8z', exact: false },
+    { path: '/diario', label: 'Diário', icon: 'M4 4h12a4 4 0 014 4v12H8a4 4 0 01-4-4V4zM8 9h8M8 13h6', exact: false },
+    { path: '/decisoes', label: 'Decisões', icon: 'M12 3v18M5 8l7-5 7 5M5 8l-2 6h4L5 8zM19 8l-2 6h4l-2-6z', exact: false },
     {
       section: 'Conta',
       path: '/configuracoes',
