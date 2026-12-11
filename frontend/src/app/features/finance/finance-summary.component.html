@@ -1,0 +1,125 @@
+@if (error()) {
+  <p class="form-alert" role="alert">{{ error() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+} @else if (!data()) {
+  <div class="skeleton"></div>
+} @else {
+  @let d = data()!;
+  @if (isEmpty()) {
+    <div class="empty">
+      <strong>Nenhum lançamento ainda.</strong>
+      <p>Registre receitas e despesas do mês — inclusive as previstas. O resumo compara o previsto com o que foi pago.</p>
+      <button type="button" class="btn secondary" (click)="goTo.emit('lancamentos')">Registrar lançamento</button>
+    </div>
+  } @else {
+    @if (d.hasFixedToCopy) {
+      <div class="banner">
+        <span>O mês anterior tem despesas/receitas fixas que ainda não estão neste mês.</span>
+        <button type="button" class="btn secondary sm" (click)="copyFixed()" [disabled]="busy()">Copiar fixos para este mês</button>
+      </div>
+    }
+
+    <div class="cards">
+      <div class="card">
+        <span class="label">Receitas</span>
+        <strong class="pos">{{ money(d.income.total) }}</strong>
+        <span class="sub">{{ money(d.income.realized) }} recebido · {{ money(d.income.pending) }} previsto</span>
+      </div>
+      <div class="card">
+        <span class="label">Despesas</span>
+        <strong>{{ money(d.expense.total) }}</strong>
+        <span class="sub">{{ money(d.expense.realized) }} pago · {{ money(d.expense.pending) }} a pagar</span>
+      </div>
+      <div class="card">
+        <span class="label">Saldo realizado</span>
+        <strong [class.neg]="d.balanceRealized < 0">{{ money(d.balanceRealized) }}</strong>
+        <span class="sub">Só o que já entrou e saiu</span>
+      </div>
+      <div class="card">
+        <span class="label">Saldo projetado no fim do mês</span>
+        <strong [class.neg]="d.balanceProjected < 0">{{ money(d.balanceProjected) }}</strong>
+        <span class="sub">Inclui o que ainda está previsto</span>
+      </div>
+    </div>
+
+    @if (d.balanceProjected < 0) {
+      <p class="form-alert">As despesas previstas superam as receitas do mês em {{ money(-d.balanceProjected) }}.</p>
+    }
+
+    <div class="grid">
+      <section class="panel block" aria-labelledby="cat-title">
+        <header><h2 id="cat-title">Para onde vai o dinheiro</h2></header>
+        @if (d.byCategory.length === 0) {
+          <p class="muted small">Sem despesas neste mês.</p>
+        } @else {
+          <ul class="bars">
+            @for (c of d.byCategory; track c.name) {
+              <li>
+                <div class="row">
+                  <span>{{ c.name }}</span>
+                  <span [class.neg]="c.over">{{ money(c.total) }}@if (c.limit) { <span class="muted"> / {{ money(c.limit) }}</span> }</span>
+                </div>
+                <div class="bar" [class.over]="c.over"><span [style.width.%]="barWidth(c.total, c.limit)"></span></div>
+                @if (c.over) { <span class="warn">Passou {{ c.percent! - 100 }}% do limite</span> }
+              </li>
+            }
+          </ul>
+        }
+        <p class="muted small split">Fixas {{ money(d.fixedExpenses) }} · Variáveis {{ money(d.variableExpenses) }}</p>
+      </section>
+
+      <section class="panel block" aria-labelledby="up-title">
+        <header>
+          <h2 id="up-title">Contas a pagar (7 dias)</h2>
+          @if (d.overdueCount) { <span class="chip danger">{{ d.overdueCount }} atrasada(s)</span> }
+        </header>
+        @if (d.upcoming.length === 0) {
+          <p class="muted small">Nenhuma conta pendente nos próximos 7 dias.</p>
+        } @else {
+          <ul class="bills">
+            @for (t of d.upcoming; track t.id) {
+              <li>
+                <span class="date" [class.neg]="t.status === 'OVERDUE'">{{ formatDay(t.dueDate) }}</span>
+                <span class="desc">{{ t.description }}</span>
+                <span class="amt">{{ money(t.amount) }}</span>
+                <button type="button" class="btn ghost sm" (click)="pay(t)" [attr.aria-label]="'Marcar ' + t.description + ' como pago'">Pagar</button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="panel block" aria-labelledby="hist-title">
+        <header>
+          <h2 id="hist-title">Últimos 6 meses</h2>
+          @if (d.expenseChangePercent !== undefined && d.expenseChangePercent !== null) {
+            <span class="muted small">Despesas {{ d.expenseChangePercent > 0 ? '+' : '' }}{{ d.expenseChangePercent }}% vs mês anterior</span>
+          }
+        </header>
+        <div class="chart" role="img" [attr.aria-label]="'Receitas e despesas dos últimos 6 meses'">
+          @for (p of d.history; track p.month) {
+            <div class="col" [title]="monthShort(p.month) + ': receitas ' + money(p.income) + ', despesas ' + money(p.expense)">
+              <div class="pair">
+                <span class="in" [style.height.%]="(p.income / historyMax()) * 100"></span>
+                <span class="out" [style.height.%]="(p.expense / historyMax()) * 100"></span>
+              </div>
+              <span class="m">{{ monthShort(p.month) }}</span>
+            </div>
+          }
+        </div>
+        <p class="legend small"><span class="dot in"></span> Receitas <span class="dot out"></span> Despesas</p>
+      </section>
+
+      <section class="panel block" aria-labelledby="pat-title">
+        <header><h2 id="pat-title">Patrimônio em acompanhamento</h2></header>
+        <dl class="kv">
+          <div><dt>Guardado nas caixinhas</dt><dd class="pos">{{ money(d.savingsBalance) }}</dd></div>
+          <div><dt>Saldo devedor</dt><dd [class.neg]="d.debtBalance > 0">{{ money(d.debtBalance) }}</dd></div>
+        </dl>
+        <div class="links">
+          <button type="button" class="btn ghost sm" (click)="goTo.emit('caixinhas')">Caixinhas</button>
+          <button type="button" class="btn ghost sm" (click)="goTo.emit('dividas')">Dívidas</button>
+        </div>
+      </section>
+    </div>
+  }
+}

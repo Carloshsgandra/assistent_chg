@@ -20,6 +20,7 @@
 
   <ul class="nav">
     @for (item of nav; track item.path) {
+      @if (item.section) { <li class="section" aria-hidden="true">{{ item.section }}</li> }
       <li>
         <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }"
           ariaCurrentWhenActive="page">

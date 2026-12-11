@@ -1,0 +1,147 @@
+<div class="toolbar">
+  <p class="muted">
+    Total guardado: <strong>{{ money(total()) }}</strong>
+    @if (monthlyPlan() > 0) { · para cumprir os prazos: <strong>{{ money(monthlyPlan()) }}/mês</strong> }
+  </p>
+  <label class="archived"><input type="checkbox" [checked]="showArchived()" (change)="showArchived.set(!showArchived())" /> Arquivadas</label>
+  <button type="button" class="btn primary" (click)="openNew()">Nova caixinha</button>
+</div>
+
+@if (error()) {
+  <p class="form-alert" role="alert">{{ error() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+} @else if (boxes() === null) {
+  <div class="skeleton"></div>
+} @else if (visible().length === 0) {
+  <div class="empty">
+    <strong>Nenhuma caixinha.</strong>
+    <p>Separe o dinheiro por objetivo: reserva de emergência, uma meta do ano, uma compra planejada. Com meta e prazo, o sistema calcula quanto guardar por mês.</p>
+    <button type="button" class="btn secondary" (click)="openNew()">Criar caixinha</button>
+  </div>
+} @else {
+  <div class="boxes">
+    @for (b of visible(); track b.id) {
+      <article class="box panel" [class.archived]="b.archived">
+        <header>
+          <div>
+            <span class="eyebrow">{{ kindLabel(b.kind) }}</span>
+            <h3>{{ b.name }}</h3>
+          </div>
+          <button type="button" class="btn ghost sm" (click)="openEdit(b)" [attr.aria-label]="'Editar ' + b.name">Editar</button>
+        </header>
+        <p class="balance">{{ money(b.balance) }}@if (b.targetAmount) { <span class="muted"> de {{ money(b.targetAmount) }}</span> }</p>
+        @if (b.progress !== undefined && b.progress !== null) {
+          <div class="progress" role="progressbar" [attr.aria-valuenow]="b.progress" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="'Progresso de ' + b.name">
+            <span [style.width.%]="b.progress"></span>
+          </div>
+        }
+        <p class="plan small">
+          @if (b.targetAmount && b.remaining === 0) {
+            Meta atingida.
+          } @else if (b.suggestedMonthly) {
+            Guardar <strong>{{ money(b.suggestedMonthly) }}/mês</strong> por {{ b.monthsLeft }} {{ b.monthsLeft === 1 ? 'mês' : 'meses' }} até {{ formatDate(b.targetDate!) }}.
+          } @else if (b.targetDate && b.monthsLeft === 0) {
+            <span class="neg">Prazo vencido; faltam {{ money(b.remaining) }}.</span>
+          } @else if (b.targetAmount) {
+            Faltam {{ money(b.remaining) }}. Defina um prazo para calcular o valor mensal.
+          } @else {
+            Sem meta definida.
+          }
+        </p>
+        <div class="actions">
+          <button type="button" class="btn secondary sm" (click)="openMove(b, 'in')">Depositar</button>
+          <button type="button" class="btn ghost sm" (click)="openMove(b, 'out')" [disabled]="b.balance <= 0">Retirar</button>
+          @if (b.moves.length) {
+            <button type="button" class="btn ghost sm" (click)="expanded.set(expanded() === b.id ? null : b.id)"
+              [attr.aria-expanded]="expanded() === b.id">Histórico ({{ b.moves.length }})</button>
+          }
+        </div>
+        @if (expanded() === b.id) {
+          <ul class="moves">
+            @for (m of b.moves; track m.id) {
+              <li>
+                <span class="date">{{ formatDay(m.date) }}</span>
+                <span class="note">{{ m.note || (m.amount > 0 ? 'Depósito' : 'Retirada') }}</span>
+                <span [class.pos]="m.amount > 0" [class.neg]="m.amount < 0">{{ m.amount > 0 ? '+' : '' }}{{ money(m.amount) }}</span>
+                <button type="button" class="btn ghost sm" (click)="deleteMove(b, m.id)" aria-label="Excluir movimentação">×</button>
+              </li>
+            }
+          </ul>
+        }
+      </article>
+    }
+  </div>
+}
+
+<app-dialog [heading]="editing() ? 'Editar caixinha' : 'Nova caixinha'" [open]="editorOpen()" (closed)="editorOpen.set(false)">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (formError()) { <p class="form-alert" role="alert">{{ formError() }}</p> }
+    <div class="form-grid">
+      <div class="field full">
+        <label for="sv-name">Nome</label>
+        <input id="sv-name" formControlName="name" maxlength="80" placeholder="Ex.: Reserva de emergência" />
+      </div>
+      <div class="field">
+        <label for="sv-kind">Tipo</label>
+        <select id="sv-kind" formControlName="kind">
+          @for (k of kinds; track k.value) { <option [value]="k.value">{{ k.label }}</option> }
+        </select>
+      </div>
+      <div class="field">
+        <label for="sv-target">Meta (R$)</label>
+        <input id="sv-target" type="number" min="0.01" step="0.01" formControlName="targetAmount" />
+      </div>
+      <div class="field">
+        <label for="sv-date">Prazo</label>
+        <input id="sv-date" type="date" formControlName="targetDate" />
+      </div>
+      <div class="field">
+        <label for="sv-goal">Objetivo vinculado</label>
+        <select id="sv-goal" formControlName="goalId">
+          <option value="">Nenhum</option>
+          @for (g of goals(); track g.id) { <option [value]="g.id">{{ g.title }}</option> }
+        </select>
+      </div>
+      <div class="field full">
+        <label for="sv-notes">Notas</label>
+        <textarea id="sv-notes" formControlName="notes" maxlength="2000"></textarea>
+      </div>
+      @if (editing()) {
+        <label class="archived full"><input type="checkbox" formControlName="archived" /> Arquivada (sai do total)</label>
+      }
+    </div>
+    <div class="dialog-actions">
+      @if (editing()) { <button type="button" class="btn ghost danger-text" (click)="remove()" [disabled]="busy()">Excluir</button> }
+      <div class="right">
+        <button type="button" class="btn ghost" (click)="editorOpen.set(false)">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="busy()">Salvar</button>
+      </div>
+    </div>
+  </form>
+</app-dialog>
+
+<app-dialog [heading]="(moveType === 'in' ? 'Depositar em ' : 'Retirar de ') + (moveBox()?.name ?? '')" [open]="moveOpen()" (closed)="moveOpen.set(false)">
+  <form (ngSubmit)="saveMove()" novalidate>
+    @if (moveError()) { <p class="form-alert" role="alert">{{ moveError() }}</p> }
+    <p class="muted small">Registro do que você moveu no banco — o sistema não acessa nem movimenta contas.</p>
+    <div class="form-grid">
+      <div class="field">
+        <label for="mv-amount">Valor (R$)</label>
+        <input id="mv-amount" name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="moveAmount" required />
+      </div>
+      <div class="field">
+        <label for="mv-date">Data</label>
+        <input id="mv-date" name="date" type="date" [(ngModel)]="moveDate" [max]="today()" />
+      </div>
+      <div class="field full">
+        <label for="mv-note">Observação</label>
+        <input id="mv-note" name="note" [(ngModel)]="moveNote" maxlength="200" />
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <div class="right">
+        <button type="button" class="btn ghost" (click)="moveOpen.set(false)">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="busy()">Registrar</button>
+      </div>
+    </div>
+  </form>
+</app-dialog>

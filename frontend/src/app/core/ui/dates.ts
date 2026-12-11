@@ -78,6 +78,11 @@ export function formatDay(iso: IsoDate, style: 'short' | 'long' | 'weekday' | 'm
   }
 }
 
+/** 31/12/2027 */
+export function formatDate(iso: IsoDate): string {
+  return fmt({ day: '2-digit', month: '2-digit', year: 'numeric' }).format(toUtc(iso));
+}
+
 /** "Hoje", "Amanhã", "Ontem" ou a data curta. */
 export function relativeDay(iso: IsoDate, today: IsoDate): string {
   if (iso === today) return 'Hoje';

@@ -12,6 +12,8 @@ interface NavItem {
   label: string;
   icon: string;
   exact: boolean;
+  /** Título do grupo, exibido antes do primeiro item do grupo. */
+  section?: string;
 }
 
 @Component({
@@ -32,11 +34,13 @@ export class ShellComponent {
   /** Apenas módulos já implementados aparecem na navegação. */
   protected readonly nav: NavItem[] = [
     { path: '/', label: 'Painel', icon: 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10', exact: true },
-    { path: '/tarefas', label: 'Tarefas', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9', exact: false },
+    { section: 'Organização', path: '/tarefas', label: 'Tarefas', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9', exact: false },
     { path: '/agenda', label: 'Agenda', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z', exact: false },
     { path: '/habitos', label: 'Hábitos', icon: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z', exact: false },
     { path: '/metas', label: 'Objetivos', icon: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4z', exact: false },
+    { section: 'Desenvolvimento', path: '/financas', label: 'Finanças', icon: 'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6', exact: false },
     {
+      section: 'Conta',
       path: '/configuracoes',
       label: 'Configurações',
       icon: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',

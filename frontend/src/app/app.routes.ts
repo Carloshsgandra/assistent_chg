@@ -53,6 +53,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/goals/goal-detail.component').then((m) => m.GoalDetailComponent),
       },
       {
+        path: 'financas',
+        title: 'Finanças · Assistente CG',
+        loadComponent: () => import('./features/finance/finance.component').then((m) => m.FinanceComponent),
+      },
+      {
         path: 'configuracoes',
         title: 'Configurações · Assistente CG',
         loadComponent: () =>
