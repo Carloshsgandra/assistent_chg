@@ -82,6 +82,8 @@ export const TOOL_LABELS: Record<string, string> = {
   list_habits: 'hábitos',
   list_decisions: 'decisões',
   get_review: 'revisão',
+  get_trends: 'tendências',
+  get_patterns: 'padrões',
   list_memories: 'memória',
   propose_task: 'proposta de tarefa',
   propose_plan_task: 'proposta de planejamento',

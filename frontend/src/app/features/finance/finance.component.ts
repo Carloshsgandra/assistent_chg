@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -20,7 +21,7 @@ const TABS = [
 
 @Component({
   selector: 'app-finance',
-  imports: [FinanceSummaryComponent, TransactionsComponent, SavingsComponent, DebtsComponent, CategoriesComponent],
+  imports: [RouterLink, FinanceSummaryComponent, TransactionsComponent, SavingsComponent, DebtsComponent, CategoriesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'page wide' },
   template: `
@@ -30,6 +31,7 @@ const TABS = [
         <h1 class="display">Finanças</h1>
         <p class="lead">Previsto, pago e guardado, separados. Sem conexão com bancos: você registra, o sistema organiza.</p>
       </div>
+      <a class="btn ghost" routerLink="/financas/importar">Importar extrato CSV</a>
     </header>
 
     <div class="bar">

@@ -31,6 +31,7 @@ import br.com.chg.assistente.health.HealthService;
 import br.com.chg.assistente.journal.JournalService;
 import br.com.chg.assistente.planning.EventService;
 import br.com.chg.assistente.reviews.ReviewDtos.Period;
+import br.com.chg.assistente.reports.ReportService;
 import br.com.chg.assistente.reviews.ReviewService;
 import br.com.chg.assistente.shared.domain.LifeArea;
 import br.com.chg.assistente.shared.web.ApiException;
@@ -65,7 +66,8 @@ class AssistantTools {
 	AssistantTools(JsonMapper json, UserService users, DashboardService dashboard, TaskService tasks,
 			EventService events, FinanceSummaryService finance, StudyOverviewService studies, CareerService career,
 			HealthService health, JournalService journal, GoalService goals, HabitService habits,
-			DecisionService decisions, ReviewService reviews, MemoryService memories, ActionService actions) {
+			DecisionService decisions, ReviewService reviews, ReportService reports, MemoryService memories,
+			ActionService actions) {
 		this.json = json;
 
 		read("get_today", "Visão de hoje: compromissos, prioridades, tarefas do dia e atrasadas, hábitos, objetivos, carga do dia e alertas.",
@@ -138,6 +140,12 @@ class AssistantTools {
 				Map.of("period", enumProp("Período", Period.values()), "date", dateProp("Qualquer dia do período (padrão: hoje)")),
 				List.of("period"),
 				(c, in) -> reviews.review(c.userId(), Period.valueOf(str(in, "period", true)), date(in, "date", false)));
+		read("get_trends", "Séries semanais (segunda a domingo) das últimas N semanas: tarefas concluídas, minutos de estudo, treinos, sono médio, humor/energia médios, pago e recebido.",
+				Map.of("weeks", Map.of("type", "integer", "description", "Semanas, de 4 a 26 (padrão 12)")), List.of(),
+				(c, in) -> reports.trends(c.userId(), orDefault(integer(in, "weeks"), 12)));
+		read("get_patterns", "Associações observadas nos registros (humor/energia × sono e treino; tarefas × sono e treino), com tamanho de amostra. São correlações, não causas.",
+				Map.of("days", Map.of("type", "integer", "description", "Dias analisados, de 30 a 365 (padrão 90)")), List.of(),
+				(c, in) -> reports.patterns(c.userId(), orDefault(integer(in, "days"), 90)));
 		read("list_memories", "O que o usuário pediu para o assistente lembrar (preferências, fatos, rotina, contexto).",
 				Map.of(), List.of(), (c, in) -> memories.list(c.userId()));
 
@@ -287,6 +295,10 @@ class AssistantTools {
 		catch (DateTimeParseException ex) {
 			throw ApiException.badRequest("INVALID_DATE", "Data inválida em " + key + ", use AAAA-MM-DD.");
 		}
+	}
+
+	private static int orDefault(Integer value, int fallback) {
+		return value == null ? fallback : value;
 	}
 
 	static Integer integer(Map<String, Object> in, String key) {

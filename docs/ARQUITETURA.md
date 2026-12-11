@@ -37,6 +37,7 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
 | `journal`, `decisions` | Diário pessoal; registro e revisão de decisões | 3 |
 | `reviews` | Revisão semanal/mensal determinística (somente leitura) | 4 |
 | `assistant` | IA com provedor substituível (`AiProvider`), ferramentas internas, ações confirmadas, memória | 4 |
+| `reports` | Tendências, finanças por categoria e padrões (somente leitura, determinístico) | 6 |
 | `telegram` | Bot (long polling), pareamento, comandos, resumo diário; usa os serviços dos outros módulos | 5 |
 
 ### Regras de dependência
@@ -125,6 +126,9 @@ src/app/
 | Requisição síncrona, sem streaming | Simplicidade; timeout de 3 min | Sim (trocar por SSE) |
 | Telegram por long polling | Não exige domínio público, TLS nem segredo de webhook; uma instância | Sim (webhook com `secret_token`) |
 | Código de pareamento curto + hash | Fácil de digitar; uso único, 10 min e limite de tentativas compensam o tamanho | Sim |
+| Importação CSV em duas etapas | O usuário vê e escolhe as linhas antes; o servidor revalida e ignora duplicados | Sim |
+| Lançamento importado = pago | Extrato registra o que já aconteceu; nunca vira valor previsto | Sim |
+| Padrões com amostra mínima e sem causalidade | Evita conclusões sobre poucos dias; o escopo pede separar fato de interpretação | Sim |
 | Mensagens do Telegram em texto puro | Evita escapar Markdown/HTML de dados do usuário | Sim |
 | Valor previsto e pago em colunas separadas | O escopo exige distinguir registrado, previsto e pago; `paid_amount`/`paid_date` são nulos juntos (CHECK) | Sim |
 | Juros de dívida não automáticos | Sem extrato bancário, lançar juros estimados criaria dado inventado | Sim |

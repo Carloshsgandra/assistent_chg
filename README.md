@@ -3,10 +3,10 @@
 Sistema operacional pessoal: uma central de comando para organizar rotina, metas, finanças, estudos e carreira,
 com um assistente de IA crítico e objetivo — acessível pelo Web App e, futuramente, pelo Telegram, sobre os mesmos dados.
 
-> **Estado atual: Fase 5 — Telegram concluída.** Além da organização (tarefas, agenda, hábitos, objetivos, painel)
-> e do desenvolvimento pessoal (finanças, estudos, carreira, saúde, diário, decisões), há revisão semanal/mensal,
-> um assistente com IA que consulta seus dados reais e só propõe ações (você confirma) e um bot do Telegram com
-> pareamento seguro, comandos e resumo diário. IA e Telegram são opcionais: sem as chaves, ficam desativados.
+> **Estado atual: Fase 6 — Evolução (parcial).** Além da organização, do desenvolvimento pessoal, da revisão
+> semanal/mensal, do assistente com IA (só propõe; você confirma) e do bot do Telegram, há importação de extratos
+> CSV com prévia e detecção de duplicados, relatórios de tendência e análise de padrões com amostra mínima.
+> A integração com o Google Agenda ainda não existe: depende de credenciais OAuth (veja PROGRESSO).
 > Veja [docs/PROGRESSO.md](docs/PROGRESSO.md) para o que existe e o que vem a seguir.
 
 ## Stack
@@ -216,6 +216,16 @@ Comandos: `/hoje`, `/tarefas` (botões para concluir), `/nova <texto>`, `/semana
 `/novaconversa`, `/sair`. Texto livre vai para o assistente (se a IA estiver ativa); propostas chegam com
 botões Confirmar/Recusar. Só chats privados; grupos são recusados. O resumo diário sai na hora escolhida, no
 fuso da conta.
+
+Evolução (Fase 6):
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| POST   | `/api/finance/import/preview` | `{content, dateColumn?, descriptionColumn?, amountColumn?, positiveIsExpense}` → prévia (nada é gravado) |
+| POST   | `/api/finance/import` | Linhas aprovadas viram lançamentos pagos; duplicados são ignorados |
+| GET    | `/api/reports/trends?weeks=4..26` | Séries semanais: tarefas, estudo, treinos, sono, humor/energia, pago/recebido |
+| GET    | `/api/reports/finance?months=3..12` | Despesas por categoria e totais por mês |
+| GET    | `/api/reports/patterns?days=30..365` | Associações (humor/energia/tarefas × sono e treino) com amostra mínima de 5 dias por grupo |
 
 O painel (`/api/dashboard`) também recebe alertas de finanças (contas vencidas/próximas, limite estourado),
 estudos (provas em 3 dias, revisões) e decisões a revisar. Saúde não gera alertas, de propósito.

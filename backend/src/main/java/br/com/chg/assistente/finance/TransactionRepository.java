@@ -17,6 +17,8 @@ interface TransactionRepository extends JpaRepository<Transaction, UUID> {
 
 	List<Transaction> findByUserIdOrderByDueDateAsc(UUID userId);
 
+	List<Transaction> findByUserIdAndPaidDateBetween(UUID userId, LocalDate from, LocalDate to);
+
 	/** Pendentes (não pagos) até uma data — contas a pagar/receber, incluindo atrasadas. */
 	@Query("select t from Transaction t where t.userId = :userId and t.paidDate is null and t.dueDate <= :until "
 			+ "order by t.dueDate, t.createdAt")

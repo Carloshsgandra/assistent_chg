@@ -178,6 +178,41 @@
 - O limite de tentativas de pareamento fica em memória (instância única).
 - A tela de chat vinculado só foi verificada por testes, não no navegador.
 
-## Fase 6 — Evolução (próxima)
+## Fase 6 — Evolução ⚠️ parcial (2026-12-11)
 
-Importação CSV, relatórios avançados, análise de padrões, melhorias de UX. Google Calendar depende de credenciais OAuth.
+### Implementado
+
+- **Importação de extrato CSV** (Finanças › Importar extrato CSV): detecta separador, cabeçalho, colunas de data,
+  descrição e valor (ignora "saldo"), datas `dd/MM/aaaa`, `aaaa-MM-dd`, `dd/MM/aa` (validação estrita: 31/02 é erro)
+  e números `1.234,56`, `1234.56`, `R$`, parênteses e sinal no fim. Arquivos em Windows-1252 são lidos no navegador.
+  Prévia sem gravar nada, troca manual de colunas, opção "positivos são gastos" (fatura de cartão), categoria
+  para despesas e receitas, seleção linha a linha. Cada linha vira lançamento **pago** (valor e data efetivos).
+  Duplicados (mesmo tipo, data, valor e descrição de um pagamento existente) são marcados e ignorados de novo
+  no servidor. Datas futuras são recusadas. Limite: 1 MB e 2000 linhas.
+- **Relatórios** (`/relatorios`): tendências semanais (8/12/26 semanas) de tarefas, estudo, treinos, sono, humor e
+  valor pago; despesas por categoria em 6 meses (top 7 + "Outras").
+- **Análise de padrões**: humor e energia × sono (≥ 7 h) e treino; tarefas × sono e treino. Só aparece com pelo
+  menos 5 dias em cada grupo; o restante fica listado como amostra insuficiente. Sempre descrito como associação,
+  não causa.
+- Assistente ganhou as ferramentas de leitura `get_trends` e `get_patterns`.
+
+### Testes
+
+- Backend: 93 testes (8 novos): leitor CSV (formatos BR e ISO, aspas, datas inválidas, números), prévia sem
+  gravação, duplicados na prévia e na importação, reimportação sem duplicar, inversão de sinal, categoria
+  incompatível, data futura, tendências e finanças com dados reais, padrões com e sem amostra suficiente.
+- Frontend: 31 testes (endpoints e leitura UTF-8/Windows-1252).
+- Navegador: relatórios com dados reais do banco local; importação (prévia, importação e reimportação marcada
+  como duplicada).
+
+### Não feito / bloqueado
+
+- **Google Agenda**: exige um projeto no Google Cloud com OAuth (client id/secret e tela de consentimento), que só
+  o usuário pode criar. Nada foi simulado. Próximo passo sugerido: importar `.ics` exportado do Google Agenda (sem
+  OAuth) ou, com credenciais, sincronização somente leitura.
+- Gráficos são barras simples em CSS; não há exportação de relatórios em PDF/planilha.
+
+### Limitações conhecidas
+
+- Padrões comparam médias de grupos; não controlam outros fatores (dia da semana, período, etc.).
+- O sono é atribuído à data registrada na noite; humor do mesmo dia é comparado com essa noite.
