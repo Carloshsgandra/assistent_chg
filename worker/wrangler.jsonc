@@ -17,8 +17,8 @@
     {
       "binding": "DB",
       "database_name": "assistente-cg",
-      // Troque pelo id que o comando "npx wrangler d1 create assistente-cg" mostrar.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Banco criado com "npx wrangler d1 create assistente-cg". Em outra conta, troque pelo id que esse comando mostrar.
+      "database_id": "6a815189-4c95-4f53-a5c3-1904b0a3fb5d",
       "migrations_dir": "migrations"
     }
   ],
