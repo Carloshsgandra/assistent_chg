@@ -248,3 +248,29 @@
 - `SERVER_FORWARD_HEADERS_STRATEGY=native` no Render: o Tomcat pega o IP do cliente do `X-Forwarded-For` e só
   confia em proxies de rede interna. Não foi verificado que os proxies do Render usem esses endereços; se o login
   passar a bloquear todo mundo junto após 5 erros, é este ponto.
+
+## Cloudflare Workers — fase 1 ✅ (2026-12-11)
+
+Objetivo: hospedar de graça, sem servidor que hiberna, com o Telegram por webhook. O Workers não roda Java, então o
+backend está sendo reescrito em TypeScript na pasta `worker/`, com o mesmo contrato HTTP. O frontend não muda.
+
+**Feito nesta fase:**
+- Login, cadastro, refresh com rotação e detecção de reuso, logout, troca de senha, sessões, perfil e exclusão de
+  conta. Senhas com PBKDF2.
+- Finanças completas: categorias, lançamentos, fixos, limites, dívidas, caixinhas, resumo e importação de CSV.
+- Exportação de perfil e finanças.
+- Telas servidas pelo Worker, com a mesma CSP.
+- Cron diário de limpeza.
+
+**Testes:** typecheck e 29 testes (vitest), sendo 22 de API contra um `wrangler dev` com D1 vazio e 7 de unidade.
+Também testado no navegador: cadastro, sessão mantida no reload, lançamento criado e resumo e caixinhas
+renderizados.
+
+**Não feito ainda:**
+- Publicação: depende da conta Cloudflare do usuário (passo a passo em `worker/README.md`).
+- Medir se o login cabe nos 10 ms de CPU do plano gratuito.
+
+**Próximas fases:**
+- Fase 2: tarefas, metas, painel e Telegram por webhook com cron do resumo diário.
+- Fase 3: assistente com IA.
+- Depois: hábitos, agenda, estudos, carreira, saúde, diário, decisões, relatórios e revisão.

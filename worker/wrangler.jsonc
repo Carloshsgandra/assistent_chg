@@ -1,0 +1,31 @@
+{
+  // Assistente CG no Cloudflare Workers (plano gratuito): API + telas + banco D1.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "assistente-cg",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    // Saída do build do Angular (npm run build:frontend).
+    "directory": "../frontend/dist/frontend/browser",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "assistente-cg",
+      // Troque pelo id que o comando "npx wrangler d1 create assistente-cg" mostrar.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "REGISTRATION_ENABLED": "true",
+    "COOKIE_SECURE": "true"
+  },
+  // Limpeza diária de sessões vencidas e tentativas de login antigas (03:00 UTC).
+  "triggers": { "crons": ["0 3 * * *"] },
+  "observability": { "enabled": true }
+}

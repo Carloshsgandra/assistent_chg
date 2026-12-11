@@ -1,0 +1,24 @@
+{
+  "name": "assistente-cg-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:frontend": "cd ../frontend && NG_CLI_ANALYTICS=false npx ng build && node ../worker/scripts/write-headers.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply assistente-cg --local",
+    "db:migrate:remote": "wrangler d1 migrations apply assistente-cg --remote",
+    "dev": "wrangler dev",
+    "deploy": "npm run build:frontend && wrangler d1 migrations apply assistente-cg --remote && wrangler deploy",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "hono": "^4.13.24"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}

@@ -265,6 +265,12 @@ Saída: `backend/target/desktop/AssistenteCG-windows.zip`, com o `.jar`, `Inicia
 - Testado no Linux (cadastro, carga do plano, reinício com dados preservados, troca de porta pelo
   `config.properties`). No Windows real ainda não foi testado.
 
+## Cloudflare Workers (em migração)
+
+A pasta `worker/` tem uma versão do backend em TypeScript para o plano gratuito da Cloudflare (Workers + D1).
+A fase 1 cobre login, conta e finanças; os demais módulos e o Telegram vêm nas próximas fases. Veja
+[worker/README.md](worker/README.md) para rodar, testar e publicar.
+
 ## Deploy no Render
 
 O repositório tem um `Dockerfile` (imagem única: o Spring Boot serve a API em `/api` e o frontend Angular já
