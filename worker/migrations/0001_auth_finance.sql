@@ -34,13 +34,26 @@ CREATE TABLE login_failures (
 );
 CREATE INDEX ix_login_failures ON login_failures (key, at);
 
--- Metas: por enquanto só para ligar caixinhas a uma meta (o módulo de metas vem numa próxima fase).
+-- Metas (Vision Board). As rotas chegam na fase 2; a tabela fica aqui porque as caixinhas apontam para ela.
 CREATE TABLE goals (
-    id         TEXT PRIMARY KEY,
-    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    title      TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    id             TEXT PRIMARY KEY,
+    user_id        TEXT    NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    title          TEXT    NOT NULL,
+    description    TEXT,
+    motivation     TEXT,
+    category       TEXT    NOT NULL,
+    target_year    INTEGER NOT NULL,
+    target_quarter INTEGER CHECK (target_quarter BETWEEN 1 AND 4),
+    deadline       TEXT,
+    metric_unit    TEXT,
+    -- Métricas em centésimos (até 2 casas decimais).
+    metric_start   INTEGER,
+    metric_current INTEGER,
+    metric_target  INTEGER,
+    status         TEXT    NOT NULL DEFAULT 'ACTIVE',
+    image_id       TEXT,
+    created_at     TEXT    NOT NULL,
+    updated_at     TEXT    NOT NULL
 );
 CREATE INDEX ix_goals_user ON goals (user_id);
 

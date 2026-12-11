@@ -274,3 +274,25 @@ renderizados.
 - Fase 2: tarefas, metas, painel e Telegram por webhook com cron do resumo diário.
 - Fase 3: assistente com IA.
 - Depois: hábitos, agenda, estudos, carreira, saúde, diário, decisões, relatórios e revisão.
+
+## Cloudflare Workers — fase 2 ✅ (2026-12-11)
+
+**Feito:**
+- Tarefas: visões (hoje, próximas, atrasadas, sem data, abertas, concluídas), recorrência e as três prioridades do dia.
+- Objetivos: CRUD, métrica com progresso, etapas e contagem de tarefas vinculadas. Imagens ainda não.
+- Painel do dia com carga e alertas de tarefas, objetivos e finanças. Agenda e hábitos vêm vazios.
+- Telegram por webhook com segredo no cabeçalho e deduplicação de updates. Inclui vínculo por código de uso único,
+  bloqueio após 5 erros por hora e os comandos /hoje, /tarefas (botão concluir), /nova, /semana, /notificacoes e
+  /sair (com confirmação).
+- Resumo diário por cron a cada 15 minutos, no horário e fuso de cada usuário. Envia uma vez por dia, com janela
+  de 3 horas.
+- Script `worker/scripts/telegram-webhook.mjs` para registrar o webhook.
+
+**Testes:** typecheck e 53 testes (vitest). São 24 testes novos de API e Telegram contra uma API do Telegram falsa
+e o cron. Também testado no navegador: painel, tarefas (concluir recorrente), objetivos com progresso e a tela de
+Telegram sem bot configurado.
+
+**Não verificado:** o bot real do Telegram e o cron em produção. Isso depende da publicação na conta Cloudflare e de
+um bot criado no @BotFather.
+
+**Próximo:** fase 3, assistente com IA, depois os demais módulos.

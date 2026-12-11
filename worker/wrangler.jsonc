@@ -10,7 +10,8 @@
     "directory": "../frontend/dist/frontend/browser",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // /__scheduled só existe no wrangler dev --test-scheduled (testes do cron); em produção vira 404.
+    "run_worker_first": ["/api/*", "/__scheduled"]
   },
   "d1_databases": [
     {
@@ -26,6 +27,7 @@
     "COOKIE_SECURE": "true"
   },
   // Limpeza diária de sessões vencidas e tentativas de login antigas (03:00 UTC).
-  "triggers": { "crons": ["0 3 * * *"] },
+  // A cada 15 min: resumo diário do Telegram no horário de cada usuário; a limpeza roda uma vez por dia.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

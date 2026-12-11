@@ -2,7 +2,12 @@ import { Hono } from 'hono';
 import type { Env } from './lib/http';
 import { ApiError, json, problem } from './lib/http';
 import { cleanupAuth, currentUser, registerAuthRoutes, requireAuth, userResponse } from './routes/auth';
+import { registerDashboardRoutes } from './routes/dashboard';
 import { exportFinance, registerFinanceRoutes } from './routes/finance';
+import { listGoals, registerGoalRoutes } from './routes/goals';
+import { exportTasks, registerTaskRoutes } from './routes/tasks';
+import { cleanupTelegram, registerTelegramRoutes, sendDailyDigests } from './routes/telegram';
+import { todayIn } from './lib/dates';
 
 /**
  * Assistente CG no Cloudflare Workers. O Worker atende só /api/*; as telas (Angular) saem direto dos
@@ -38,10 +43,21 @@ app.get('/api/health', (c) => json({ status: 'UP' }));
 
 registerAuthRoutes(app);
 registerFinanceRoutes(app);
+registerTaskRoutes(app);
+registerGoalRoutes(app);
+registerDashboardRoutes(app);
+registerTelegramRoutes(app);
 
 app.get('/api/users/me/export', requireAuth, async (c) => {
   const user = await currentUser(c);
-  const data = { exportedAt: new Date().toISOString(), profile: userResponse(user), finance: await exportFinance(c) };
+  const userId = c.get('userId');
+  const data = {
+    exportedAt: new Date().toISOString(),
+    profile: userResponse(user),
+    tasks: await exportTasks(c.env.DB, userId, todayIn(user.timezone)),
+    goals: await listGoals(c.env.DB, userId, null, null),
+    finance: await exportFinance(c),
+  };
   return json(data, 200, { 'Content-Disposition': 'attachment; filename="assistente-cg-dados.json"' });
 });
 
@@ -51,7 +67,12 @@ app.all('/api/*', requireAuth, (c) =>
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(cleanupAuth(env));
+  /** Cron a cada 15 minutos: resumo diário do Telegram; uma vez por dia (03h UTC), a limpeza. */
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    const now = new Date(event.scheduledTime);
+    const jobs = [sendDailyDigests(env, now)];
+    if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) jobs.push(cleanupAuth(env), cleanupTelegram(env));
+    ctx.waitUntil(Promise.all(jobs));
+    await Promise.all(jobs);
   },
 } satisfies ExportedHandler<Env>;

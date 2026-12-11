@@ -7,6 +7,12 @@ export interface Env {
   JWT_SECRET: string;
   REGISTRATION_ENABLED?: string;
   COOKIE_SECURE?: string;
+  /** Token do bot (@BotFather). Sem ele a integração com o Telegram fica desligada. */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** Segredo que o Telegram manda no cabeçalho X-Telegram-Bot-Api-Secret-Token de cada webhook. */
+  TELEGRAM_WEBHOOK_SECRET?: string;
+  /** Só para testes: endereço alternativo da API do Telegram. */
+  TELEGRAM_API_BASE?: string;
 }
 
 export type AppContext = Context<{ Bindings: Env; Variables: { userId: string } }>;
@@ -126,4 +132,12 @@ export function pathId(c: AppContext, name = 'id'): string {
 
 export function isUuid(value: string): boolean {
   return UUID_RE.test(value);
+}
+
+/**
+ * Contexto mínimo (env + userId) para reaproveitar serviços escritos para rotas fora de uma requisição HTTP,
+ * como o cron do resumo diário e o webhook do Telegram. Só env e get('userId') existem nele.
+ */
+export function userContext(env: Env, userId: string): AppContext {
+  return { env, get: (key: string) => (key === 'userId' ? userId : undefined) } as unknown as AppContext;
 }

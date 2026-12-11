@@ -72,3 +72,62 @@ describe('senha', () => {
     expect(await verifyPassword('outra', h)).toBe(false);
   });
 });
+
+import { matches, nextDate } from '../src/routes/tasks';
+import { progress } from '../src/routes/goals';
+import { argOf, commandOf, digestDue, weekOf } from '../src/routes/telegram';
+
+describe('tarefas: recorrência e visões', () => {
+  it('calcula a próxima ocorrência', () => {
+    expect(nextDate('DAILY', '2026-12-31')).toBe('2027-01-01');
+    expect(nextDate('WEEKLY', '2026-12-28')).toBe('2027-01-04');
+    expect(nextDate('MONTHLY', '2027-01-31')).toBe('2027-02-28');
+    expect(nextDate('MONTHLY', '2026-12-15')).toBe('2027-01-15');
+    expect(nextDate('WEEKDAYS', '2026-12-11')).toBe('2026-12-14'); // sexta → segunda
+    expect(nextDate('WEEKDAYS', '2026-12-12')).toBe('2026-12-14'); // sábado → segunda
+  });
+
+  it('planejada no futuro com prazo hoje fica em TODAY, não em UPCOMING', () => {
+    const t = { planned_date: '2026-12-20', due_date: '2026-12-11' } as any;
+    expect(matches(t, 'TODAY', '2026-12-11')).toBe(true);
+    expect(matches(t, 'UPCOMING', '2026-12-11')).toBe(false);
+  });
+});
+
+describe('metas: progresso', () => {
+  it('usa a métrica com arredondamento meio para cima e limita a 0–100', () => {
+    expect(progress({ metric_start: 0, metric_current: 196600, metric_target: 786400 }, []).progress).toBe(25);
+    expect(progress({ metric_start: 10000, metric_current: 5000, metric_target: 20000 }, []).progress).toBe(0);
+    expect(progress({ metric_start: null, metric_current: 300, metric_target: 200 }, []).progress).toBe(100);
+    expect(progress({ metric_start: 100, metric_current: 100, metric_target: 100 }, []).progress).toBe(100);
+    expect(progress({ metric_start: null, metric_current: 1, metric_target: 200 }, []).progress).toBe(1); // 0,5% → 1
+  });
+  it('sem métrica usa as etapas; sem nada, null', () => {
+    const none = { metric_start: null, metric_current: null, metric_target: null };
+    expect(progress(none, [{ done_at: 'x' }, { done_at: null }, { done_at: null }])).toEqual({ progress: 33,
+      source: 'MILESTONES' });
+    expect(progress(none, [])).toEqual({ progress: null, source: 'NONE' });
+  });
+});
+
+describe('telegram: comandos e agenda', () => {
+  it('separa comando e argumento', () => {
+    expect(commandOf('/Hoje@MeuBot')).toBe('/hoje');
+    expect(commandOf('oi')).toBe('');
+    expect(argOf('/nova  pagar   luz ')).toBe('pagar   luz');
+    expect(argOf('/nova')).toBe('');
+  });
+  it('semana de segunda a domingo', () => {
+    expect(weekOf('2026-12-11')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
+    expect(weekOf('2026-12-13')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
+    expect(weekOf('2026-12-14')).toEqual({ from: '2026-12-14', to: '2026-12-20' });
+  });
+  it('resumo só dentro da janela de 3 horas e uma vez por dia', () => {
+    const link = { last_digest_on: null, daily_hour: 7 };
+    expect(digestDue(link, '2026-12-11', 6)).toBe(false);
+    expect(digestDue(link, '2026-12-11', 7)).toBe(true);
+    expect(digestDue(link, '2026-12-11', 9)).toBe(true);
+    expect(digestDue(link, '2026-12-11', 10)).toBe(false);
+    expect(digestDue({ ...link, last_digest_on: '2026-12-11' }, '2026-12-11', 7)).toBe(false);
+  });
+});

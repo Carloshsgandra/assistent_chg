@@ -28,7 +28,7 @@ function fromB64url(text: string): Uint8Array<ArrayBuffer> {
   return fromB64(text.replace(/-/g, '+').replace(/_/g, '/') + pad);
 }
 
-function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+export function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];

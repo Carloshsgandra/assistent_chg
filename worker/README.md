@@ -8,28 +8,39 @@ sem nenhuma mudança.
 - **Telas:** o build do Angular, servido como assets estáticos do Worker, com fallback de SPA e CSP no
   arquivo `_headers`.
 - **Banco:** D1 (SQLite). O dinheiro é guardado em centavos inteiros e as datas como texto `AAAA-MM-DD`.
-- **Tarefas agendadas:** Cron Trigger diário que limpa sessões vencidas e tentativas de login antigas.
+- **Tarefas agendadas:** Cron Trigger a cada 15 minutos: resumo diário do Telegram e, uma vez por dia, limpeza de
+  sessões vencidas, códigos de pareamento e tentativas antigas.
 
-## O que já foi migrado (fase 1)
+## O que já foi migrado
 
 | Módulo | Situação |
 |---|---|
-| Login, cadastro, sessões, troca de senha, perfil, exclusão de conta | ✅ |
-| Finanças: categorias, lançamentos, fixos, limites, dívidas, caixinhas, resumo, importação CSV | ✅ |
-| Exportação de dados | ✅ perfil e finanças |
-| Painel, tarefas, agenda, hábitos, metas, estudos, carreira, saúde, diário, decisões, relatórios, revisão | ❌ fase 2 em diante |
-| Assistente com IA e Telegram | ❌ fase 2 em diante (o Telegram depende de tarefas, painel e assistente) |
+| Login, cadastro, sessões, troca de senha, perfil, exclusão de conta | ✅ fase 1 |
+| Finanças: categorias, lançamentos, fixos, limites, dívidas, caixinhas, resumo, importação CSV | ✅ fase 1 |
+| Tarefas, recorrência, prioridades do dia | ✅ fase 2 |
+| Objetivos (Vision Board) com métrica e etapas | ✅ fase 2, sem imagens |
+| Painel do dia com alertas de tarefas, metas e finanças | ✅ fase 2, sem agenda e hábitos |
+| Telegram por webhook: vínculo, /hoje, /tarefas, /nova, /semana, /notificacoes, /sair e resumo diário | ✅ fase 2 |
+| Exportação de dados | ✅ perfil, tarefas, metas e finanças |
+| Assistente com IA | ❌ fase 3 |
+| Agenda, hábitos, estudos, carreira, saúde, diário, decisões, relatórios, revisão, imagens | ❌ depois |
 
-Enquanto um módulo não foi migrado, a tela dele mostra "Recurso não encontrado". As telas de finanças e de
-conta funcionam por completo.
+Enquanto um módulo não foi migrado, a tela dele mostra "Recurso não encontrado". No painel, a agenda e os
+hábitos aparecem vazios.
 
 ## Diferenças em relação à versão Java
 
 - **Senhas:** o hash é PBKDF2-SHA256 com 100.000 iterações, o máximo que o Workers aceita. A versão Java usa
   bcrypt, então as contas não são migradas: é preciso criar a conta de novo.
 - **Limite de login:** as tentativas falhas ficam no D1, e não em memória, para valer em todas as instâncias.
-- **Metas:** por enquanto existe só a tabela, para as caixinhas poderem se ligar a uma meta. As rotas
-  `/api/goals` chegam na fase 2. Até lá, uma caixinha com `goalId` é recusada com `GOAL_NOT_FOUND`.
+- **Imagens dos objetivos:** ainda não existem (precisam de armazenamento de arquivos). Enviar uma imagem responde
+  501 `IMAGES_NOT_AVAILABLE`.
+- **Telegram:** a versão Java consulta o Telegram o tempo todo (long polling). Aqui o Telegram chama o Worker
+  (webhook), protegido por um segredo no cabeçalho `X-Telegram-Bot-Api-Secret-Token`. Updates repetidos são
+  ignorados. O resumo diário roda num cron a cada 15 minutos e respeita o horário e o fuso de cada usuário.
+- **/semana no Telegram:** mostra tarefas concluídas (com a semana anterior), quanto foi pago e quanto foi
+  recebido. Estudos, treinos e hábitos entram quando esses módulos forem migrados.
+- **Texto livre no Telegram:** responde que o assistente com IA ainda não está ativo, até a fase 3.
 
 ## Rodar localmente
 
@@ -49,12 +60,15 @@ npm run typecheck
 npm test
 ```
 
-Os testes de API sobem um `wrangler dev` próprio, na porta 8799, com um banco D1 vazio e temporário. Eles cobrem:
+Os testes de API sobem um `wrangler dev` próprio, na porta 8799, com um banco D1 vazio e temporário, e uma API do
+Telegram falsa na porta 8798. Eles cobrem:
 
 - Login, rotação de sessão e detecção de reuso de token.
 - Bloqueio por tentativas de login.
 - Isolamento entre contas e exclusão em cascata.
 - Todas as rotas de finanças, incluindo o resumo e a importação de CSV.
+- Tarefas (visões, recorrência, prioridades), objetivos (progresso, etapas) e o painel com os alertas.
+- Telegram: vínculo, segredo do webhook, update repetido, comandos, botões, isolamento entre contas e o cron.
 - Testes de unidade de dinheiro, datas, CSV, simulação de dívida e hash de senha.
 
 ## Publicar (conta gratuita da Cloudflare)
@@ -77,12 +91,23 @@ Os testes de API sobem um `wrangler dev` próprio, na porta 8799, com um banco D
    npm run deploy
    ```
 6. Abra o endereço `https://assistente-cg.<sua-conta>.workers.dev` e crie sua conta.
-7. Depois de criar a conta, troque `REGISTRATION_ENABLED` para `"false"` no `wrangler.jsonc` e rode
+7. (Opcional) Ligue o Telegram. Crie o bot no @BotFather e grave o token e um segredo de webhook. Gere o segredo
+   com `openssl rand -hex 32`. Cole cada valor só no prompt do comando, nunca no chat nem em arquivos:
+   ```bash
+   npx wrangler secret put TELEGRAM_BOT_TOKEN
+   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
+   ```
+   Depois registre o webhook, com os mesmos valores nas variáveis do seu terminal:
+   ```bash
+   TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... node scripts/telegram-webhook.mjs https://assistente-cg.<sua-conta>.workers.dev
+   ```
+   No app, abra Configurações › Telegram, gere o código e envie `/start CÓDIGO` para o bot.
+8. Depois de criar a conta, troque `REGISTRATION_ENABLED` para `"false"` no `wrangler.jsonc` e rode
    `npm run deploy` de novo.
 
 Limites do plano gratuito que importam aqui:
 
-- 100 mil requisições por dia.
+- 100 mil requisições por dia. O cron de 15 em 15 minutos gasta cerca de 100 delas.
 - 10 ms de CPU por requisição. O login é o ponto mais pesado, por causa do PBKDF2.
 - D1 com 5 GB.
 
