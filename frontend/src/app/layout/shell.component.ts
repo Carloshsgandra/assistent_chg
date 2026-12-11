@@ -39,6 +39,8 @@ export class ShellComponent {
     { path: '/habitos', label: 'Hábitos', icon: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z', exact: false },
     { path: '/metas', label: 'Objetivos', icon: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4z', exact: false },
     { section: 'Desenvolvimento', path: '/financas', label: 'Finanças', icon: 'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6', exact: false },
+    { path: '/estudos', label: 'Estudos', icon: 'M2 6l10-4 10 4-10 4L2 6zM6 8v6c0 1.7 2.7 3 6 3s6-1.3 6-3V8M22 6v6', exact: false },
+    { path: '/carreira', label: 'Carreira', icon: 'M4 7h16a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zM9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18', exact: false },
     {
       section: 'Conta',
       path: '/configuracoes',

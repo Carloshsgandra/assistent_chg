@@ -59,3 +59,8 @@ export const EVENT_KINDS = [
   { value: 'FLEXIBLE', label: 'Flexível', hint: 'Pode mudar de horário' },
   { value: 'TIME_BLOCK', label: 'Bloco de tempo', hint: 'Horário reservado para uma tarefa' },
 ] as const;
+
+/** Rótulo de uma opção { value, label } pelo valor. */
+export function optionLabel<T extends string>(list: { value: T; label: string }[], value: T): string {
+  return list.find((k) => k.value === value)?.label ?? value;
+}

@@ -58,6 +58,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/finance/finance.component').then((m) => m.FinanceComponent),
       },
       {
+        path: 'estudos',
+        title: 'Estudos · Assistente CG',
+        loadComponent: () => import('./features/studies/studies.component').then((m) => m.StudiesComponent),
+      },
+      {
+        path: 'carreira',
+        title: 'Carreira · Assistente CG',
+        loadComponent: () => import('./features/career/career.component').then((m) => m.CareerComponent),
+      },
+      {
         path: 'configuracoes',
         title: 'Configurações · Assistente CG',
         loadComponent: () =>

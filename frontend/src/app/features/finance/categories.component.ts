@@ -44,7 +44,7 @@ import { ToastService } from '../../core/ui/toast.service';
                     @if (group.kind === 'EXPENSE' && !c.archived) {
                       <label class="visually-hidden" [for]="'lim-' + c.id">Limite de {{ c.name }}</label>
                       <input class="limit" [id]="'lim-' + c.id" type="number" min="0" step="10" placeholder="Limite R$"
-                        [ngModel]="limits()[c.id] ?? null" (ngModelChange)="setLimit(c.id, $event)" />
+                        [ngModel]="limits()[c.id]" (ngModelChange)="setLimit(c.id, $event)" />
                     }
                     <button type="button" class="btn ghost sm" (click)="startRename(c)" [attr.aria-label]="'Renomear ' + c.name">Renomear</button>
                     <button type="button" class="btn ghost sm" (click)="toggleArchive(c)">{{ c.archived ? 'Reativar' : 'Arquivar' }}</button>
