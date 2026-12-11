@@ -1,62 +1,150 @@
 <section class="hero rise">
-  <p class="eyebrow">{{ today() }}</p>
+  <p class="eyebrow">{{ todayLabel() }}</p>
   <h1 class="display">{{ heading() }}</h1>
-  <p class="lead">
-    Este painel mostra apenas o que você registrar. Nada aqui é estimado ou inventado — quando um módulo
-    estiver vazio, ele vai dizer isso.
-  </p>
 </section>
 
-<div class="grid">
-  <section class="panel block rise" aria-labelledby="base-title">
-    <header>
-      <h2 id="base-title">Sua base</h2>
-      <p class="muted">O que já está configurado nesta conta.</p>
-    </header>
-    @if (user(); as u) {
-      <ul class="checklist">
-        <li>
-          <span class="check" aria-hidden="true">✓</span>
-          <div>
-            <strong>Conta ativa</strong>
-            <span class="muted">Criada em {{ memberSince() }}</span>
-          </div>
-        </li>
-        <li>
-          <span class="check" aria-hidden="true">✓</span>
-          <div>
-            <strong>Fuso horário: {{ u.timezone }}</strong>
-            <span class="muted">Usado em saudações, prazos e lembretes.</span>
-          </div>
-          <a routerLink="/configuracoes" fragment="perfil" class="btn secondary sm">Ajustar</a>
-        </li>
-        <li>
-          <span class="check" aria-hidden="true">✓</span>
-          <div>
-            <strong>Seus dados sob seu controle</strong>
-            <span class="muted">Exportação e exclusão disponíveis a qualquer momento.</span>
-          </div>
-          <a routerLink="/configuracoes" fragment="privacidade" class="btn secondary sm">Ver</a>
-        </li>
-      </ul>
-    }
-  </section>
+@if (error()) {
+  <p class="form-alert" role="alert">{{ error() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+} @else if (!data()) {
+  <div class="skeleton"></div><div class="skeleton"></div>
+} @else {
+  @let d = data()!;
 
-  <section class="panel block rise" aria-labelledby="next-title">
-    <header>
-      <h2 id="next-title">Próximos módulos</h2>
-      <p class="muted">Construídos em etapas, cada um funcional antes do seguinte.</p>
-    </header>
-    <ol class="roadmap">
-      @for (stage of roadmap; track stage.phase) {
-        <li>
-          <span class="phase">{{ stage.phase }}</span>
-          <div>
-            <strong>{{ stage.title }}</strong>
-            <span class="muted">{{ stage.description }}</span>
-          </div>
+  @if (d.alerts.length) {
+    <ul class="alerts rise" aria-label="Alertas">
+      @for (a of d.alerts; track a.code) {
+        <li [class.warning]="a.severity === 'WARNING'">
+          <span>{{ a.message }}</span>
+          <a [routerLink]="a.link.split('?')[0]" [queryParams]="a.link.includes('visao=') ? { visao: a.link.split('visao=')[1] } : {}">Ver</a>
         </li>
       }
-    </ol>
-  </section>
-</div>
+    </ul>
+  }
+
+  @if (isEmpty()) {
+    <div class="empty rise">
+      <strong>Seu painel ainda está vazio.</strong>
+      <p>Ele mostra o que existe de verdade: comece cadastrando sua rotina fixa, um hábito e um objetivo.</p>
+      <div class="starters">
+        <a class="btn secondary" routerLink="/agenda">Montar rotina</a>
+        <a class="btn secondary" routerLink="/habitos">Criar hábito</a>
+        <a class="btn secondary" routerLink="/metas">Definir objetivo</a>
+      </div>
+    </div>
+  } @else {
+    <div class="grid">
+      <section class="panel block rise" aria-labelledby="pr-title">
+        <header>
+          <h2 id="pr-title">Prioridades de hoje</h2>
+          <a routerLink="/tarefas" [queryParams]="{ visao: 'TODAY' }" class="more">Tarefas</a>
+        </header>
+        @if (d.priorities.length === 0) {
+          <p class="muted small">Nenhuma prioridade definida. Marque até três tarefas com ★.</p>
+        } @else {
+          @for (t of d.priorities; track t.id) {
+            <app-task-row [task]="t" [today]="d.date" [isPriority]="true" (toggle)="toggleTask($event)" (edit)="editTask()" (priority)="togglePriority($event)" />
+          }
+        }
+        @if (d.todayTasks.length) {
+          <h3>Planejado para hoje <span class="muted">({{ d.todayTasksTotal }})</span></h3>
+          @for (t of d.todayTasks; track t.id) {
+            <app-task-row [task]="t" [today]="d.date" [isPriority]="priorityIds().has(t.id)" (toggle)="toggleTask($event)" (edit)="editTask()" (priority)="togglePriority($event)" />
+          }
+          @if (d.todayTasksTotal > d.todayTasks.length) {
+            <a routerLink="/tarefas" [queryParams]="{ visao: 'TODAY' }" class="more">Ver todas</a>
+          }
+        }
+        @if (d.overdueTasks.length) {
+          <h3 class="danger">Atrasadas <span class="muted">({{ d.overdueTotal }})</span></h3>
+          @for (t of d.overdueTasks; track t.id) {
+            <app-task-row [task]="t" [today]="d.date" [isPriority]="priorityIds().has(t.id)" (toggle)="toggleTask($event)" (edit)="editTask()" (priority)="togglePriority($event)" />
+          }
+        }
+      </section>
+
+      <section class="panel block rise" aria-labelledby="ag-title">
+        <header>
+          <h2 id="ag-title">Agenda de hoje</h2>
+          <a routerLink="/agenda" class="more">Agenda</a>
+        </header>
+        @if (d.events.length === 0) {
+          <p class="muted small">Nada na agenda hoje.</p>
+        } @else {
+          <ul class="events">
+            @for (e of d.events; track e.eventId) {
+              <li>
+                <span class="time">{{ e.allDay ? 'Dia todo' : hhmm(e.startTime) + '–' + hhmm(e.endTime) }}</span>
+                <span class="name">{{ e.title }}@if (e.location) { <span class="muted"> · {{ e.location }}</span> }</span>
+              </li>
+            }
+          </ul>
+        }
+        <p class="load muted">
+          Carga do dia: <strong>{{ formatMinutes(loadMinutes()) }}</strong>
+          ({{ formatMinutes(d.load.eventMinutes) }} em compromissos + {{ formatMinutes(d.load.taskMinutes) }} em tarefas)
+          @if (d.load.tasksWithoutEstimate) { · {{ d.load.tasksWithoutEstimate }} sem estimativa }
+        </p>
+      </section>
+
+      <section class="panel block rise" aria-labelledby="hb-title">
+        <header>
+          <h2 id="hb-title">Hábitos de hoje</h2>
+          <a routerLink="/habitos" class="more">Hábitos</a>
+        </header>
+        @if (d.habits.length === 0) {
+          <p class="muted small">Nenhum hábito programado para hoje.</p>
+        } @else {
+          <ul class="habits">
+            @for (h of d.habits; track h.id) {
+              <li>
+                <button type="button" class="check-circle" [class.done]="h.done" (click)="toggleHabit(h)"
+                  [attr.aria-label]="(h.done ? 'Desmarcar ' : 'Marcar ') + h.name">✓</button>
+                <span class="name">{{ h.name }}</span>
+                @if (h.streak > 1) { <span class="chip">{{ h.streak }} seguidos</span> }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="panel block rise" aria-labelledby="wk-title">
+        <header><h2 id="wk-title">Últimos 7 dias</h2></header>
+        <dl class="stats">
+          <div><dt>Tarefas concluídas</dt><dd>{{ d.week.tasksCompleted }}</dd></div>
+          <div><dt>Consistência dos hábitos</dt><dd>{{ d.week.habitConsistency !== undefined && d.week.habitConsistency !== null ? d.week.habitConsistency + '%' : '—' }}</dd></div>
+          <div><dt>Tarefas em aberto</dt><dd>{{ d.week.openTasks }}</dd></div>
+        </dl>
+      </section>
+
+      @if (d.goals.length) {
+        <section class="panel block goals rise" aria-labelledby="gl-title">
+          <header>
+            <h2 id="gl-title">Objetivos do ano</h2>
+            <a routerLink="/metas" class="more">Vision Board</a>
+          </header>
+          <div class="goal-strip">
+            @for (g of d.goals; track g.id) {
+              <a class="goal" [routerLink]="['/metas', g.id]">
+                <div class="thumb">
+                  @if (g.imageId) { <app-auth-image [imageId]="g.imageId" [alt]="g.title" /> } @else { <span aria-hidden="true">{{ g.title.charAt(0) }}</span> }
+                </div>
+                <div class="g-body">
+                  <strong>{{ g.title }}</strong>
+                  @if (g.progress !== undefined && g.progress !== null) {
+                    <div class="progress" role="progressbar" [attr.aria-valuenow]="g.progress" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="'Progresso de ' + g.title">
+                      <span [style.width.%]="g.progress"></span>
+                    </div>
+                  } @else if (!g.hasPlan) {
+                    <span class="chip danger">Sem plano</span>
+                  } @else {
+                    <span class="muted small">{{ categoryLabel(g.category) }}</span>
+                  }
+                </div>
+              </a>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+}

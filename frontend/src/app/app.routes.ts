@@ -28,6 +28,31 @@ export const routes: Routes = [
           import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
+        path: 'tarefas',
+        title: 'Tarefas · Assistente CG',
+        loadComponent: () => import('./features/tasks/tasks.component').then((m) => m.TasksComponent),
+      },
+      {
+        path: 'agenda',
+        title: 'Agenda · Assistente CG',
+        loadComponent: () => import('./features/agenda/agenda.component').then((m) => m.AgendaComponent),
+      },
+      {
+        path: 'habitos',
+        title: 'Hábitos · Assistente CG',
+        loadComponent: () => import('./features/habits/habits.component').then((m) => m.HabitsComponent),
+      },
+      {
+        path: 'metas',
+        title: 'Objetivos · Assistente CG',
+        loadComponent: () => import('./features/goals/goals.component').then((m) => m.GoalsComponent),
+      },
+      {
+        path: 'metas/:id',
+        title: 'Objetivo · Assistente CG',
+        loadComponent: () => import('./features/goals/goal-detail.component').then((m) => m.GoalDetailComponent),
+      },
+      {
         path: 'configuracoes',
         title: 'Configurações · Assistente CG',
         loadComponent: () =>

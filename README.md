@@ -3,8 +3,9 @@
 Sistema operacional pessoal: uma central de comando para organizar rotina, metas, finanças, estudos e carreira,
 com um assistente de IA crítico e objetivo — acessível pelo Web App e, futuramente, pelo Telegram, sobre os mesmos dados.
 
-> **Estado atual: Fase 1 — Fundação concluída.** Autenticação segura, perfil, privacidade (exportar/excluir dados),
-> estrutura visual (sidebar, tema claro/escuro, responsivo) e base para os próximos módulos.
+> **Estado atual: Fase 2 — Organização pessoal concluída.** Além da fundação (autenticação, perfil, privacidade),
+> o Web App tem tarefas com prioridades do dia, agenda com rotina recorrente, hábitos, objetivos com Vision Board
+> e um painel diário alimentado só por dados reais.
 > Veja [docs/PROGRESSO.md](docs/PROGRESSO.md) para o que existe e o que vem a seguir.
 
 ## Stack
@@ -103,7 +104,7 @@ Os testes de integração usam um PostgreSQL real embarcado (não precisam de Do
 cd frontend && npx ng test --watch=false
 ```
 
-## API (Fase 1)
+## API
 
 | Método | Rota | Auth | Descrição |
 |--------|------|------|-----------|
@@ -120,6 +121,27 @@ cd frontend && npx ng test --watch=false
 | GET    | `/api/users/me/export` | Bearer | Exporta todos os dados (JSON) |
 | DELETE | `/api/users/me` | Bearer | Exclui conta e dados (exige senha) |
 | GET    | `/actuator/health` | — | Saúde da aplicação |
+
+Organização pessoal (Fase 2) — todas exigem Bearer e só enxergam dados do próprio usuário (recurso alheio = 404):
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET    | `/api/dashboard` | Painel do dia: prioridades, agenda, tarefas de hoje/atrasadas, hábitos, objetivos, carga, alertas |
+| GET    | `/api/tasks?view=TODAY\|UPCOMING\|OVERDUE\|NO_DATE\|OPEN\|DONE&goalId=` | Lista tarefas |
+| POST/PUT/DELETE | `/api/tasks`, `/api/tasks/{id}` | Cria, edita, exclui |
+| POST   | `/api/tasks/{id}/complete`, `/api/tasks/{id}/reopen` | Conclui (gera a próxima se recorrente) / reabre |
+| GET/PUT | `/api/tasks/priorities?date=` | Até 3 prioridades do dia (`{"taskIds": [...]}`) |
+| GET    | `/api/events?from=&to=` | Ocorrências no intervalo (máx. 62 dias), recorrências expandidas |
+| GET/POST/PUT/DELETE | `/api/events`, `/api/events/{id}` | Compromissos (fixos, flexíveis, blocos de tempo; repetição semanal) |
+| DELETE | `/api/events/{id}/occurrences/{date}` | Cancela uma única ocorrência |
+| GET    | `/api/habits?from=&to=&includeArchived=` | Hábitos com marcações e estatísticas (28 dias) |
+| POST/PUT/DELETE | `/api/habits`, `/api/habits/{id}` | Cria, edita/arquiva, exclui |
+| PUT/DELETE | `/api/habits/{id}/checks/{date}` | Marca/desmarca um dia (não aceita datas futuras) |
+| GET    | `/api/goals?year=&status=` | Objetivos |
+| GET/POST/PUT/DELETE | `/api/goals`, `/api/goals/{id}` | Objetivos com métrica opcional |
+| POST/PUT/DELETE | `/api/goals/{id}/milestones[/{milestoneId}]` | Marcos |
+| PUT/DELETE | `/api/goals/{id}/image` | Imagem do Vision Board (multipart `file`; JPEG/PNG/WebP, ≤ 5 MB, validada pelo conteúdo) |
+| GET    | `/api/images/{id}` | Baixa imagem própria (o frontend usa blob, pois exige Bearer) |
 
 Erros seguem o padrão RFC 9457 (`application/problem+json`) com um campo `code` estável e, em validações, `errors` por campo.
 

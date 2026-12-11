@@ -14,14 +14,20 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate:
-        jdbc.time_zone: UTC
+    # Sem hibernate.jdbc.time_zone: datas/horas da agenda são "de parede" (LocalDate/LocalTime) e não
+    # podem ser convertidas de fuso; instantes técnicos usam TIMESTAMPTZ e já são absolutos.
   flyway:
     enabled: true
     locations: classpath:db/migration
   jackson:
     default-property-inclusion: non_null
+    deserialization:
+      # Campos booleanos omitidos no JSON valem false (ex.: "important" ausente).
+      fail-on-null-for-primitives: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   port: ${SERVER_PORT:8080}

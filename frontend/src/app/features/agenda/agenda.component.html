@@ -1,0 +1,99 @@
+<header class="page-head rise">
+  <div>
+    <p class="eyebrow">Rotina</p>
+    <h1 class="display">Agenda</h1>
+  </div>
+  <button type="button" class="btn primary" (click)="newEvent()">Novo compromisso</button>
+</header>
+
+<div class="toolbar">
+  <div class="nav">
+    <button type="button" class="btn secondary sm" (click)="goToday()">Hoje</button>
+    <button type="button" class="btn ghost sm arrow" (click)="move(-1)" aria-label="Período anterior">‹</button>
+    <button type="button" class="btn ghost sm arrow" (click)="move(1)" aria-label="Próximo período">›</button>
+    <h2 class="period" aria-live="polite">{{ title() }}</h2>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Visualização">
+    <button type="button" role="tab" [attr.aria-selected]="mode() === 'day'" (click)="setMode('day')">Dia</button>
+    <button type="button" role="tab" [attr.aria-selected]="mode() === 'week'" (click)="setMode('week')">Semana</button>
+    <button type="button" role="tab" [attr.aria-selected]="mode() === 'month'" (click)="setMode('month')">Mês</button>
+  </nav>
+</div>
+
+@if (error()) {
+  <p class="form-alert" role="alert">{{ error() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+}
+
+<ng-template #eventItem let-o>
+  <button type="button" class="ev" [attr.data-kind]="o.kind" (click)="edit(o)">
+    <span class="time">{{ o.allDay ? 'Dia inteiro' : hhmm(o.startTime) + '–' + hhmm(o.endTime) }}</span>
+    <span class="name">{{ o.title }}</span>
+    <span class="sub">{{ areaLabel(o.category) }}@if (o.location) { · {{ o.location }} }@if (o.recurring) { · ↻ }</span>
+  </button>
+</ng-template>
+
+@switch (mode()) {
+  @case ('day') {
+    <section class="day-view panel">
+      @let list = byDay().get(anchor()) ?? [];
+      @if (occurrences() === null) {
+        <div class="skeleton"></div>
+      } @else if (list.length === 0) {
+        <div class="empty inner">
+          <strong>Dia livre na agenda.</strong>
+          <p>Tempo livre também é planejamento: não precisa ser preenchido.</p>
+          <button type="button" class="btn secondary" (click)="newEvent(anchor())">Adicionar compromisso</button>
+        </div>
+      } @else {
+        @if (loadLabel(anchor())) { <p class="load muted">{{ loadLabel(anchor()) }} em compromissos</p> }
+        <ul class="day-list">
+          @for (o of list; track o.eventId + o.date) {
+            <li><ng-container *ngTemplateOutlet="eventItem; context: { $implicit: o }" /></li>
+          }
+        </ul>
+      }
+    </section>
+  }
+  @case ('week') {
+    <section class="week">
+      @for (d of days(); track d) {
+        <div class="col" [class.today]="d === today()">
+          <button type="button" class="col-head" (click)="openDay(d)" [attr.aria-label]="'Ver ' + formatDay(d, 'long')">
+            <span class="wd">{{ formatDay(d, 'weekday') }}</span>
+            <span class="num">{{ d.slice(8) }}</span>
+          </button>
+          @if (loadLabel(d)) { <span class="load">{{ loadLabel(d) }}</span> }
+          <ul>
+            @for (o of byDay().get(d) ?? []; track o.eventId) {
+              <li><ng-container *ngTemplateOutlet="eventItem; context: { $implicit: o }" /></li>
+            }
+          </ul>
+          <button type="button" class="add" (click)="newEvent(d)" [attr.aria-label]="'Novo compromisso em ' + formatDay(d, 'long')">+</button>
+        </div>
+      }
+    </section>
+  }
+  @case ('month') {
+    <section class="month" role="grid" [attr.aria-label]="title()">
+      <div class="month-head" role="row">
+        @for (w of weekdays; track w.value) { <span role="columnheader">{{ w.short }}</span> }
+      </div>
+      <div class="month-grid">
+        @for (d of days(); track d) {
+          @let list = byDay().get(d) ?? [];
+          <button type="button" class="cell" role="gridcell" [class.out]="!inMonth(d)" [class.today]="d === today()"
+            (click)="openDay(d)" [attr.aria-label]="formatDay(d, 'long') + ': ' + list.length + ' compromissos'">
+            <span class="num">{{ +d.slice(8) }}</span>
+            @for (o of list.slice(0, 3); track o.eventId) {
+              <span class="pill" [attr.data-kind]="o.kind">{{ o.allDay ? '' : hhmm(o.startTime) + ' ' }}{{ o.title }}</span>
+            }
+            @if (list.length > 3) { <span class="more">+{{ list.length - 3 }}</span> }
+          </button>
+        }
+      </div>
+    </section>
+  }
+}
+
+<app-event-editor [open]="editorOpen()" [eventId]="editingId()" [occurrenceDate]="editingDate()"
+  [defaultDate]="newDate()" [tasks]="openTasks()" (closed)="editorOpen.set(false)" (changed)="onChanged()" />

@@ -1,0 +1,66 @@
+<header class="page-head rise">
+  <div>
+    <p class="eyebrow">Vision Board</p>
+    <h1 class="display">Objetivos de {{ year() }}</h1>
+    <p class="lead">Imagem para lembrar o porquê. Marcos e tarefas para transformar desejo em plano.</p>
+  </div>
+  <div class="head-actions">
+    <div class="year" role="group" aria-label="Ano">
+      <button type="button" class="btn ghost sm" (click)="year.set(year() - 1)" aria-label="Ano anterior">‹</button>
+      <span>{{ year() }}</span>
+      <button type="button" class="btn ghost sm" (click)="year.set(year() + 1)" aria-label="Próximo ano">›</button>
+    </div>
+    <button type="button" class="btn primary" (click)="formOpen.set(true)">Novo objetivo</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="form-alert" role="alert">{{ error() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+} @else if (goals() === null) {
+  <div class="skeleton"></div>
+} @else if (goals()!.length === 0) {
+  <div class="empty">
+    <strong>Nenhum objetivo para {{ year() }}.</strong>
+    <p>Poucos objetivos bem escolhidos valem mais que uma lista longa. Comece pelo que mais mudaria seu ano.</p>
+    <button type="button" class="btn secondary" (click)="formOpen.set(true)">Criar objetivo</button>
+  </div>
+} @else {
+  <p class="summary muted">
+    {{ summary().total }} {{ summary().total === 1 ? 'objetivo' : 'objetivos' }} · {{ summary().achieved }} conquistados
+    @if (summary().withoutPlan) { · <span class="warn">{{ summary().withoutPlan }} sem plano</span> }
+  </p>
+  @for (group of groups(); track group.value) {
+    <section class="group" [attr.aria-labelledby]="'cat-' + group.value">
+      <h2 [id]="'cat-' + group.value">{{ group.label }}</h2>
+      <div class="board">
+        @for (g of group.goals; track g.id) {
+          <a class="card" [routerLink]="['/metas', g.id]" [class.achieved]="g.status === 'ACHIEVED'" [class.abandoned]="g.status === 'ABANDONED'">
+            <div class="img">
+              @if (g.imageId) {
+                <app-auth-image [imageId]="g.imageId" [alt]="g.title" />
+              } @else {
+                <span class="initial" aria-hidden="true">{{ g.title.charAt(0) }}</span>
+              }
+              @if (g.status === 'ACHIEVED') { <span class="badge">Conquistado</span> }
+              @if (g.status === 'ABANDONED') { <span class="badge muted-badge">Abandonado</span> }
+            </div>
+            <div class="body">
+              <strong>{{ g.title }}</strong>
+              @if (g.progress !== undefined && g.progress !== null) {
+                <div class="progress" role="progressbar" [attr.aria-valuenow]="g.progress" aria-valuemin="0" aria-valuemax="100"
+                  [attr.aria-label]="'Progresso de ' + g.title"><span [style.width.%]="g.progress"></span></div>
+                <span class="muted small">{{ g.progress }}%</span>
+              } @else if (g.status === 'ACTIVE' && !g.hasPlan) {
+                <span class="chip danger">Sem plano</span>
+              } @else {
+                <span class="muted small">{{ g.openTasks }} tarefas abertas</span>
+              }
+            </div>
+          </a>
+        }
+      </div>
+    </section>
+  }
+}
+
+<app-goal-form [open]="formOpen()" [defaultYear]="year()" (closed)="formOpen.set(false)" (saved)="onCreated($event)" />

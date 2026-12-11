@@ -24,7 +24,12 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
 | `shared.privacy` | Exportação de dados pessoais (cada módulo contribui) | 1 |
 | `users` | Conta, perfil, fuso horário, exclusão | 1 |
 | `auth` | Cadastro, login, sessões (refresh tokens), troca de senha, limite de tentativas | 1 |
-| `dashboard`, `planning`, `tasks`, `habits`, `goals`, `visionboard` | Organização pessoal | 2 |
+| `shared.domain` | `OwnedEntity` (id, dono, auditoria, versão), áreas da vida, dias da semana, intervalos | 2 |
+| `tasks` | Tarefas, recorrência, prioridades do dia | 2 |
+| `planning` | Compromissos, rotina recorrente, exceções, expansão de ocorrências | 2 |
+| `habits` | Hábitos, marcações, estatísticas | 2 |
+| `goals`, `images` | Objetivos, marcos, Vision Board, imagens validadas | 2 |
+| `dashboard` | Agregação de leitura do dia (somente leitura, usa os serviços dos outros módulos) | 2 |
 | `finance`, `education`, `career`, `health`, `journal`, `decisions` | Desenvolvimento pessoal | 3 |
 | `assistant` | IA com provedor substituível, memória estruturada, ferramentas | 4 |
 | `telegram`, `notifications` | Bot, pareamento, notificações | 5 |
@@ -33,13 +38,19 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
 
 - Um módulo expõe serviços e DTOs; outros módulos não acessam seus repositórios.
 - `auth` depende de `users`; `users` não depende de `auth`.
+- Inversão de dependência quando a seta apontaria para trás: `goals` define a porta `GoalTaskStats`, que `tasks`
+  implementa (`GoalTaskStatsAdapter`); assim `goals` não conhece `tasks`.
+- Propriedade dos dados: toda busca é `findByIdAndUserId`; recurso de outro usuário responde 404.
 - Dados pessoais: todo módulo que guarda dados do usuário implementa `PersonalDataExporter` e referencia
   `users(id)` com `ON DELETE CASCADE`, garantindo que exportação e exclusão de conta continuem completas.
 
 ### Persistência
 
 - Flyway versiona o schema (`backend/src/main/resources/db/migration`). Hibernate só valida (`ddl-auto: validate`).
-- IDs UUID gerados na aplicação. Datas em `TIMESTAMPTZ` (UTC). O fuso do usuário fica no perfil e é aplicado na apresentação e no agendamento.
+- IDs UUID gerados na aplicação. Instantes técnicos em `TIMESTAMPTZ` (UTC).
+- Datas e horários de calendário (prazo, compromisso, marcação de hábito) são valores “de parede” (`DATE`/`TIME`),
+  interpretados no fuso do perfil; “hoje” é sempre `UserService.today(userId)`. Por isso não se usa
+  `hibernate.jdbc.time_zone`, que converteria `TIME` entre fusos.
 - Bloqueio otimista (`@Version`) em entidades editáveis.
 
 ### Autenticação
@@ -95,3 +106,6 @@ src/app/
 | Limitador de login em memória | Instância única; trocar por armazenamento compartilhado se escalar | Sim |
 | PostgreSQL embarcado para testes/dev | Docker indisponível para o usuário atual; testes usam PostgreSQL real, não H2 | Sim |
 | `.npmrc` com `legacy-peer-deps` | Contorna bug do npm (`edgesOut`) na resolução de peers do Vitest | Sim |
+| Recorrência de agenda expandida em consulta | Sem linhas por ocorrência; exceções em tabela própria | Sim |
+| Imagens em `bytea` com verificação de assinatura | Backup único e sem serviço extra; tipo validado pelo conteúdo, não pela extensão | Sim |
+| Revisão semanal na Fase 4 | Faz mais sentido com análise da IA sobre os dados reais | Sim |

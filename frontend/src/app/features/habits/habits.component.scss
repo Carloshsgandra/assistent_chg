@@ -1,0 +1,153 @@
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .arrow {
+    width: 30px;
+    padding: 0;
+    font-size: 18px;
+  }
+  .period {
+    font-weight: 600;
+  }
+}
+
+.archived {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.label-like {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.danger-text {
+  color: var(--danger);
+}
+
+.grid {
+  overflow-x: auto;
+}
+
+.g-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.6fr) repeat(7, minmax(40px, 0.5fr)) minmax(84px, 0.7fr);
+  align-items: center;
+  min-width: 620px;
+  border-bottom: 1px solid var(--border);
+  &:last-child {
+    border-bottom: 0;
+  }
+  &.head {
+    font-size: 12px;
+    color: var(--text-3);
+    span {
+      padding: 10px 6px;
+    }
+    .today {
+      color: var(--accent);
+      font-weight: 600;
+    }
+  }
+  &.archived {
+    opacity: 0.6;
+  }
+}
+
+.name-col {
+  padding-left: var(--space-4) !important;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  strong {
+    font-weight: 500;
+    font-size: 14.5px;
+  }
+  span {
+    font-size: 12.5px;
+  }
+  &:hover strong {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.day-col {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  b {
+    display: block;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+}
+
+.cell {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+  font-size: 13px;
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  &.off {
+    border-style: dashed;
+    border-color: var(--border);
+  }
+  &.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    border-style: solid;
+  }
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.stats {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
+.legend {
+  margin-top: var(--space-3);
+  font-size: 12.5px;
+}

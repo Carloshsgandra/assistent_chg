@@ -1,0 +1,60 @@
+<header class="page-head rise">
+  <div>
+    <p class="eyebrow">Organização</p>
+    <h1 class="display">Tarefas</h1>
+  </div>
+  <button type="button" class="btn primary" (click)="openNew()">Nova tarefa</button>
+</header>
+
+@if (priorities().length > 0 || view() === 'TODAY') {
+  <section class="priorities panel rise" aria-labelledby="prio-title">
+    <div class="prio-head">
+      <h2 id="prio-title">Prioridades de hoje</h2>
+      <span class="muted">{{ priorities().length }}/3</span>
+    </div>
+    @if (priorities().length === 0) {
+      <p class="muted small">Marque até três tarefas com ★. Se tudo é prioridade, nada é.</p>
+    } @else {
+      <ol>
+        @for (p of priorities(); track p.id) {
+          <li [class.done]="p.status === 'DONE'">{{ p.title }}</li>
+        }
+      </ol>
+    }
+  </section>
+}
+
+<div class="toolbar">
+  <nav class="tabs" role="tablist" aria-label="Filtrar tarefas">
+    @for (v of views; track v.value) {
+      <button type="button" role="tab" [attr.aria-selected]="view() === v.value" (click)="setView(v.value)">{{ v.label }}</button>
+    }
+  </nav>
+</div>
+
+@if (view() !== 'DONE') {
+  <form class="quick-add" (ngSubmit)="quickAdd()">
+    <label for="quick" class="visually-hidden">Adicionar tarefa</label>
+    <input id="quick" name="quick" [(ngModel)]="quickTitle" maxlength="200" autocomplete="off"
+      [placeholder]="view() === 'TODAY' ? 'Adicionar tarefa para hoje e pressionar Enter' : 'Adicionar tarefa e pressionar Enter'" />
+    <button type="submit" class="btn secondary" [disabled]="adding() || !quickTitle.trim()">Adicionar</button>
+  </form>
+}
+
+@if (loadError()) {
+  <p class="form-alert" role="alert">{{ loadError() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+} @else if (tasks() === null) {
+  <div class="skeleton"></div><div class="skeleton"></div>
+} @else if (tasks()!.length === 0) {
+  <div class="empty"><p>{{ emptyText() }}</p></div>
+} @else {
+  <div class="list" role="list">
+    @for (t of tasks(); track t.id) {
+      <app-task-row role="listitem" [task]="t" [today]="today()" [isPriority]="priorityIds().has(t.id)"
+        (toggle)="toggle($event)" (edit)="openEdit($event)" (priority)="togglePriority($event)" />
+    }
+  </div>
+}
+
+<app-task-editor [open]="editorOpen()" [task]="editing()" [defaults]="editorDefaults()" [goals]="goals()"
+  (closed)="editorOpen.set(false)" (saved)="onSaved()" (deleted)="onSaved()" />

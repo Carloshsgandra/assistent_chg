@@ -1,0 +1,96 @@
+<header class="page-head rise">
+  <div>
+    <p class="eyebrow">Consistência</p>
+    <h1 class="display">Hábitos</h1>
+    <p class="lead">Acompanhe constância, não perfeição. Um dia perdido não apaga o progresso.</p>
+  </div>
+  <button type="button" class="btn primary" (click)="openNew()">Novo hábito</button>
+</header>
+
+<div class="toolbar">
+  <div class="nav">
+    <button type="button" class="btn ghost sm arrow" (click)="moveWeek(-1)" aria-label="Semana anterior">‹</button>
+    <span class="period">{{ formatDay(days()[0]) }} – {{ formatDay(days()[6]) }}</span>
+    <button type="button" class="btn ghost sm arrow" (click)="moveWeek(1)" [disabled]="isCurrentWeek()" aria-label="Próxima semana">›</button>
+  </div>
+  <label class="archived"><input type="checkbox" [checked]="showArchived()" (change)="showArchived.set(!showArchived())" /> Mostrar arquivados</label>
+</div>
+
+@if (error()) {
+  <p class="form-alert" role="alert">{{ error() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+} @else if (habits() === null) {
+  <div class="skeleton"></div>
+} @else if (habits()!.length === 0) {
+  <div class="empty">
+    <strong>Nenhum hábito ainda.</strong>
+    <p>Comece com um ou dois. Hábitos pequenos e realistas se mantêm; listas longas viram culpa.</p>
+    <button type="button" class="btn secondary" (click)="openNew()">Criar hábito</button>
+  </div>
+} @else {
+  <div class="grid panel" role="table" aria-label="Marcações da semana">
+    <div class="g-row head" role="row">
+      <span role="columnheader" class="name-col">Hábito</span>
+      @for (d of days(); track d) {
+        <span role="columnheader" class="day-col" [class.today]="d === today()">{{ formatDay(d, 'weekday') }} <b>{{ d.slice(8) }}</b></span>
+      }
+      <span role="columnheader" class="stat-col">4 semanas</span>
+    </div>
+    @for (h of habits(); track h.id) {
+      <div class="g-row" role="row" [class.archived]="h.archived">
+        <button type="button" role="rowheader" class="name-col name" (click)="openEdit(h)">
+          <strong>{{ h.name }}</strong>
+          <span class="muted">{{ daysLabel(h) }}@if (h.archived) { · arquivado }</span>
+        </button>
+        @for (d of days(); track d) {
+          <span role="cell" class="day-col">
+            <button type="button" class="cell" [class.on]="checked(h, d)" [class.off]="!scheduled(h, d)"
+              [disabled]="d > today() || pending() === h.id + d" (click)="toggle(h, d)"
+              [attr.aria-pressed]="checked(h, d)"
+              [attr.aria-label]="h.name + ', ' + formatDay(d, 'long') + (checked(h, d) ? ': feito' : scheduled(h, d) ? ': pendente' : ': não programado')">
+              @if (checked(h, d)) { ✓ }
+            </button>
+          </span>
+        }
+        <span role="cell" class="stat-col stats">
+          <strong>{{ h.stats.consistency !== undefined ? h.stats.consistency + '%' : '—' }}</strong>
+          <span class="muted">{{ h.stats.streak }} seguidos</span>
+        </span>
+      </div>
+    }
+  </div>
+  <p class="legend muted">Dias apagados não estão programados, mas podem ser marcados. Consistência = dias cumpridos ÷ dias programados (hoje só conta depois de cumprido).</p>
+}
+
+<app-dialog [heading]="editing() ? 'Editar hábito' : 'Novo hábito'" [open]="editorOpen()" (closed)="editorOpen.set(false)">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (formError()) { <p class="form-alert" role="alert">{{ formError() }}</p> }
+    <div class="form-grid">
+      <div class="field full">
+        <label for="h-name">Hábito</label>
+        <input id="h-name" formControlName="name" maxlength="120" placeholder="Ex.: Ler 20 minutos" />
+      </div>
+      <div class="field full">
+        <span class="label-like">Dias</span>
+        <div class="toggle-row" role="group" aria-label="Dias da semana">
+          @for (d of weekdays; track d.value) {
+            <label><input type="checkbox" [checked]="selectedDays().includes(d.value)" (change)="toggleDay(d.value)" /> {{ d.short }}</label>
+          }
+        </div>
+      </div>
+      <div class="field full">
+        <label for="h-desc">Por que importa (opcional)</label>
+        <textarea id="h-desc" formControlName="description" maxlength="2000"></textarea>
+      </div>
+      @if (editing()) {
+        <label class="archived full"><input type="checkbox" formControlName="archived" /> Arquivado (pausa sem perder o histórico)</label>
+      }
+    </div>
+    <div class="dialog-actions">
+      @if (editing()) { <button type="button" class="btn ghost danger-text" (click)="remove()" [disabled]="busy()">Excluir</button> }
+      <div class="right">
+        <button type="button" class="btn ghost" (click)="editorOpen.set(false)">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="busy()">Salvar</button>
+      </div>
+    </div>
+  </form>
+</app-dialog>

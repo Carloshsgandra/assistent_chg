@@ -1,0 +1,109 @@
+<a routerLink="/metas" class="back">‹ Objetivos</a>
+
+@if (error()) {
+  <p class="form-alert" role="alert">{{ error() }} <button type="button" class="btn ghost sm" (click)="load()">Tentar novamente</button></p>
+} @else if (!goal()) {
+  <div class="skeleton"></div>
+} @else {
+  @let g = goal()!;
+  <article class="detail rise">
+    <div class="hero">
+      <div class="img">
+        @if (g.imageId) {
+          <app-auth-image [imageId]="g.imageId" [alt]="g.title" />
+        } @else {
+          <span class="initial" aria-hidden="true">{{ g.title.charAt(0) }}</span>
+        }
+      </div>
+      <div class="img-actions">
+        <label class="btn secondary sm" [class.disabled]="busy()">
+          {{ g.imageId ? 'Trocar imagem' : 'Adicionar imagem' }}
+          <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onFile($event)" [disabled]="busy()" class="visually-hidden" />
+        </label>
+        @if (g.imageId) { <button type="button" class="btn ghost sm" (click)="removeImage()">Remover</button> }
+      </div>
+    </div>
+
+    <div class="info">
+      <p class="eyebrow">{{ categoryLabel(g.category) }} · {{ g.targetYear }}@if (g.targetQuarter) { · {{ g.targetQuarter }}º tri }</p>
+      <h1 class="display">{{ g.title }}</h1>
+      <div class="chips">
+        @if (g.status === 'ACHIEVED') { <span class="chip accent">Conquistado</span> }
+        @if (g.status === 'ABANDONED') { <span class="chip">Abandonado</span> }
+        @if (g.deadline) { <span class="chip" [class.danger]="g.status === 'ACTIVE' && g.deadline < today()">Prazo {{ formatDay(g.deadline) }}</span> }
+      </div>
+      @if (g.motivation) { <blockquote>{{ g.motivation }}</blockquote> }
+      @if (g.description) { <p class="desc">{{ g.description }}</p> }
+
+      @if (g.progress !== undefined && g.progress !== null) {
+        <div class="prog">
+          <div class="progress" role="progressbar" [attr.aria-valuenow]="g.progress" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso">
+            <span [style.width.%]="g.progress"></span>
+          </div>
+          <span>
+            <strong>{{ g.progress }}%</strong>
+            @if (g.progressSource === 'METRIC') {
+              · {{ num(g.metricCurrent ?? g.metricStart ?? 0) }} de {{ num(g.metricTarget) }} {{ g.metricUnit }}
+            } @else {
+              · pelos marcos concluídos
+            }
+          </span>
+        </div>
+      }
+      @if (g.status === 'ACTIVE' && !g.hasPlan) {
+        <p class="form-alert warn">Este objetivo ainda não tem plano. Quebre em marcos ou crie a primeira tarefa concreta.</p>
+      }
+
+      <div class="actions">
+        <button type="button" class="btn secondary" (click)="formOpen.set(true)">Editar</button>
+        <button type="button" class="btn ghost danger-text" (click)="remove()" [disabled]="busy()">Excluir</button>
+      </div>
+    </div>
+  </article>
+
+  <section class="panel block" aria-labelledby="ms-title">
+    <h2 id="ms-title">Marcos</h2>
+    @if (g.milestones.length === 0) {
+      <p class="muted small">Marcos são as etapas intermediárias. Ex.: “Correr 10 km sem parar”.</p>
+    }
+    <ul class="milestones">
+      @for (m of g.milestones; track m.id) {
+        <li>
+          <button type="button" class="check-circle" [class.done]="m.done" (click)="toggleMilestone(m)"
+            [attr.aria-label]="(m.done ? 'Reabrir ' : 'Concluir ') + m.title">✓</button>
+          <span class="m-title" [class.done]="m.done">{{ m.title }}</span>
+          @if (m.dueDate) { <span class="chip">{{ formatDay(m.dueDate) }}</span> }
+          <button type="button" class="btn ghost sm" (click)="deleteMilestone(m)" [attr.aria-label]="'Excluir marco ' + m.title">×</button>
+        </li>
+      }
+    </ul>
+    <form class="add-row" (ngSubmit)="addMilestone()">
+      <label for="ms-new" class="visually-hidden">Novo marco</label>
+      <input id="ms-new" name="ms" [(ngModel)]="newMilestone" maxlength="200" placeholder="Novo marco" />
+      <label for="ms-date" class="visually-hidden">Data do marco</label>
+      <input id="ms-date" name="msd" type="date" [(ngModel)]="newMilestoneDate" />
+      <button type="submit" class="btn secondary sm" [disabled]="!newMilestone.trim()">Adicionar</button>
+    </form>
+  </section>
+
+  <section class="panel block" aria-labelledby="tk-title">
+    <div class="block-head">
+      <h2 id="tk-title">Tarefas abertas</h2>
+      <span class="muted small">{{ g.doneTasks }} concluídas</span>
+    </div>
+    @if (tasks().length === 0) {
+      <p class="muted small">Nenhuma tarefa aberta vinculada. Qual é o próximo passo concreto?</p>
+    } @else {
+      <div class="task-list">
+        @for (t of tasks(); track t.id) {
+          <app-task-row [task]="t" [today]="today()" [showPriority]="false" (toggle)="completeTask($event)" (edit)="editTask($event)" />
+        }
+      </div>
+    }
+    <button type="button" class="btn secondary sm add-task" (click)="newTask()">Nova tarefa para este objetivo</button>
+  </section>
+
+  <app-goal-form [open]="formOpen()" [goal]="g" [defaultYear]="g.targetYear" (closed)="formOpen.set(false)" (saved)="onSaved($event)" />
+  <app-task-editor [open]="taskEditorOpen()" [task]="editingTask()" [defaults]="taskDefaults()" [goals]="goalList()"
+    (closed)="taskEditorOpen.set(false)" (saved)="refreshAfterTaskChange()" (deleted)="refreshAfterTaskChange()" />
+}
