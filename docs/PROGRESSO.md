@@ -217,7 +217,7 @@
 - Padrões comparam médias de grupos; não controlam outros fatores (dia da semana, período, etc.).
 - O sono é atribuído à data registrada na noite; humor do mesmo dia é comparado com essa noite.
 
-## Deploy (Render) — preparado (2026-12-11)
+## Deploy (Render) ✅ no ar em plano gratuito (2026-12-11)
 
 ### Implementado
 
@@ -237,12 +237,14 @@
   estrita e 404 sem cair no `index.html`, arquivo inexistente dá 404, escrita fora da API exige login).
 - Jar de produção montado como no `Dockerfile` (frontend dentro de `static/`): `/`, `/financas` e `/api` conferidos.
 - Navegador: frontend servido com a mesma CSP, sem violações; tema, fontes e CSS carregam.
-- A imagem Docker em si não foi construída localmente (sem acesso ao Docker nesta máquina); o build no Render é o
-  primeiro.
+- A imagem Docker não foi construída localmente (sem acesso ao Docker nesta máquina); o primeiro build foi no Render
+  e passou: as 7 migrations rodaram no PostgreSQL 18 do Render, `/actuator/health` responde `UP`, o frontend abre
+  com a CSP sem violações e a API responde 401 sem login.
 
 ### Limitações
 
 - Planos gratuitos: serviço hiberna (Telegram e resumo diário param), banco expira em 30 dias. Ver README.
+- No plano gratuito a aplicação levou ~3 min para iniciar (CPU pequena); cada volta da hibernação custa isso.
 - `SERVER_FORWARD_HEADERS_STRATEGY=native` no Render: o Tomcat pega o IP do cliente do `X-Forwarded-For` e só
   confia em proxies de rede interna. Não foi verificado que os proxies do Render usem esses endereços; se o login
   passar a bloquear todo mundo junto após 5 erros, é este ponto.
