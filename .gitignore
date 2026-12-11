@@ -19,3 +19,6 @@ backups/
 .vscode/
 *.iml
 .DS_Store
+
+# Dados financeiros pessoais (nunca versionar)
+dados-pessoais/

@@ -232,6 +232,20 @@ estudos (provas em 3 dias, revisões) e decisões a revisar. Saúde não gera al
 
 Erros seguem o padrão RFC 9457 (`application/problem+json`) com um campo `code` estável e, em validações, `errors` por campo.
 
+## Carregar um plano financeiro (script)
+
+`scripts/carregar_plano.py` lê um arquivo JSON e cria pela API, com o seu login, categorias, lançamentos
+previstos, metas e caixinhas. A senha é pedida no terminal e não fica salva. Rodar de novo não duplica nada:
+o que já existe é pulado, e nada é apagado ou alterado.
+
+```bash
+python3 scripts/carregar_plano.py --url http://localhost:8081 --email voce@exemplo.com --dry-run dados-pessoais/plano.json
+```
+
+Tire `--dry-run` para gravar. Formato do JSON: chaves `categories`, `goals`, `savings` e `transactions`, com os
+mesmos campos da API (`savings[].goal` liga a caixinha a uma meta pelo título). Guarde os arquivos de dados em
+`dados-pessoais/`, que é ignorado pelo git.
+
 ## Deploy no Render
 
 O repositório tem um `Dockerfile` (imagem única: o Spring Boot serve a API em `/api` e o frontend Angular já
