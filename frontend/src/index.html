@@ -8,16 +8,8 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Assistente CG — central de comando pessoal.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script>
-    // Aplica o tema antes da renderização para evitar flash de cor errada.
-    (function () {
-      try {
-        var pref = localStorage.getItem('cg-theme') || 'system';
-        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset['theme'] = dark ? 'dark' : 'light';
-      } catch (e) {}
-    })();
-  </script>
+  <!-- Aplica o tema antes da renderização (arquivo externo por causa da Content-Security-Policy). -->
+  <script src="theme-init.js"></script>
 </head>
 <body>
   <app-root></app-root>

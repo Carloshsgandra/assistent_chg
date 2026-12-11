@@ -25,7 +25,7 @@
 - Access token permanece válido por até 15 min após logout/troca de senha.
 - Limitador de tentativas em memória (adequado a uma instância).
 - Sem envio de e-mail: não há recuperação de senha por e-mail. Para redefinir, é preciso acesso ao banco.
-- Deploy/produção (HTTPS, proxy reverso, CSP do frontend) ainda não configurado.
+- Deploy/produção: ver a seção "Deploy" no fim deste arquivo.
 
 ## Fase 2 — Organização pessoal ✅ (2026-12-11)
 
@@ -216,3 +216,33 @@
 
 - Padrões comparam médias de grupos; não controlam outros fatores (dia da semana, período, etc.).
 - O sono é atribuído à data registrada na noite; humor do mesmo dia é comparado com essa noite.
+
+## Deploy (Render) — preparado (2026-12-11)
+
+### Implementado
+
+- `Dockerfile` em três estágios (Node para o Angular, Maven para o backend, JRE para execução com usuário sem
+  privilégios) e `.dockerignore` sem `.env`, `node_modules`, `target` e banco local.
+- O Spring Boot serve o frontend: arquivos existentes direto; rotas do Angular sem extensão devolvem o
+  `index.html`; `/api`, `/actuator` e `/error` nunca caem no `index.html`.
+- CSP separada: API com `default-src 'none'`; frontend só com recursos da própria origem. O script de tema saiu do
+  `index.html` para `theme-init.js`, e o `onload` que o Angular gera para o CSS é liberado por hash.
+- Porta lida de `PORT` (Render) e banco por partes (`DB_HOST`/`DB_PORT`/`DB_NAME`), sem mudar o uso local.
+- Blueprint `render.yaml`: web service Docker + PostgreSQL 18, planos gratuitos, banco sem acesso externo,
+  `APP_JWT_SECRET` gerado pelo Render, cookie `Secure`.
+
+### Testes
+
+- Backend: 97 testes (4 novos: rotas do Angular servem o `index.html` com a CSP do frontend, raiz, API com CSP
+  estrita e 404 sem cair no `index.html`, arquivo inexistente dá 404, escrita fora da API exige login).
+- Jar de produção montado como no `Dockerfile` (frontend dentro de `static/`): `/`, `/financas` e `/api` conferidos.
+- Navegador: frontend servido com a mesma CSP, sem violações; tema, fontes e CSS carregam.
+- A imagem Docker em si não foi construída localmente (sem acesso ao Docker nesta máquina); o build no Render é o
+  primeiro.
+
+### Limitações
+
+- Planos gratuitos: serviço hiberna (Telegram e resumo diário param), banco expira em 30 dias. Ver README.
+- `SERVER_FORWARD_HEADERS_STRATEGY=native` no Render: o Tomcat pega o IP do cliente do `X-Forwarded-For` e só
+  confia em proxies de rede interna. Não foi verificado que os proxies do Render usem esses endereços; se o login
+  passar a bloquear todo mundo junto após 5 erros, é este ponto.

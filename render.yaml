@@ -1,0 +1,56 @@
+# Blueprint do Render: um web service Docker (API + frontend) e um PostgreSQL gerenciado.
+# Segredos opcionais (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN) são definidos no painel, nunca aqui.
+databases:
+  - name: assistente-cg-db
+    plan: free
+    region: virginia
+    postgresMajorVersion: "18"
+    databaseName: assistente_cg
+    user: assistente
+    # Sem acesso externo: só serviços do Render na mesma região conectam.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: assistente-cg
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        fromDatabase:
+          name: assistente-cg-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: assistente-cg-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: assistente-cg-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: assistente-cg-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: assistente-cg-db
+          property: password
+      - key: APP_COOKIE_SECURE
+        value: "true"
+      # Depois de criar sua conta, mude para false no painel para bloquear novos cadastros.
+      - key: APP_REGISTRATION_ENABLED
+        value: "true"
+      # O Tomcat lê o IP real do cliente no X-Forwarded-For do proxy do Render (só confia em proxies de rede
+      # interna, então o cliente não consegue forjar o IP). Usado pelo limite de tentativas de login.
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: native
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xss512k -XX:MaxMetaspaceSize=160m"

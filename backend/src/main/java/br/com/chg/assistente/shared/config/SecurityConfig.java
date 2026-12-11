@@ -24,9 +24,13 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
@@ -34,6 +38,20 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 public class SecurityConfig {
 
 	private static final int MIN_SECRET_BYTES = 32;
+
+	private static final String CSP_HEADER = "Content-Security-Policy";
+
+	/** Respostas da API não carregam nada. */
+	static final String API_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+	/**
+	 * Páginas do frontend. O hash libera só o {@code onload="this.media='all'"} que o build do Angular gera para
+	 * carregar o CSS sem bloquear; estilos inline são exigidos pelo Angular (estilos de componente).
+	 */
+	static final String FRONTEND_CSP = "default-src 'self'; script-src 'self' 'unsafe-hashes' "
+			+ "'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='; style-src 'self' 'unsafe-inline'; "
+			+ "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
+			+ "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 	private final SecurityProperties properties;
 
@@ -54,13 +72,28 @@ public class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/config").permitAll()
 				.requestMatchers("/actuator/health", "/error").permitAll()
+				// Arquivos do frontend e rotas do Angular (só existem na imagem de produção); nunca /api.
+				.requestMatchers(SecurityConfig::isFrontendRequest).permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
 			.headers(h -> h
-				.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+				.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(SecurityConfig::isFrontendRequest,
+						new StaticHeadersWriter(CSP_HEADER, FRONTEND_CSP)))
+				.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+						request -> !isFrontendRequest(request), new StaticHeadersWriter(CSP_HEADER, API_CSP)))
 				.referrerPolicy(r -> r.policy(
 						org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
 		return http.build();
+	}
+
+	/** GET fora de /api, /actuator e /error: arquivos estáticos e rotas do Angular. */
+	static boolean isFrontendRequest(HttpServletRequest request) {
+		if (!HttpMethod.GET.matches(request.getMethod()) && !HttpMethod.HEAD.matches(request.getMethod())) {
+			return false;
+		}
+		String path = request.getRequestURI().substring(request.getContextPath().length());
+		return !(path.equals("/api") || path.startsWith("/api/") || path.startsWith("/actuator")
+				|| path.startsWith("/error"));
 	}
 
 	@Bean

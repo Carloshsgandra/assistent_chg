@@ -7,7 +7,8 @@ spring:
       - optional:file:../.env[.properties]
       - optional:file:.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/assistente_cg}
+    # DB_URL completo, ou as partes separadas (DB_HOST/DB_PORT/DB_NAME), como o Render fornece.
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:assistente_cg}}
     username: ${DB_USERNAME:assistente}
     password: ${DB_PASSWORD:}
   jpa:
@@ -30,7 +31,8 @@ spring:
       max-request-size: 6MB
 
 server:
-  port: ${SERVER_PORT:8080}
+  # PORT é a variável que plataformas como o Render definem.
+  port: ${SERVER_PORT:${PORT:8080}}
   error:
     include-stacktrace: never
     include-message: never

@@ -232,6 +232,31 @@ estudos (provas em 3 dias, revisões) e decisões a revisar. Saúde não gera al
 
 Erros seguem o padrão RFC 9457 (`application/problem+json`) com um campo `code` estável e, em validações, `errors` por campo.
 
+## Deploy no Render
+
+O repositório tem um `Dockerfile` (imagem única: o Spring Boot serve a API em `/api` e o frontend Angular já
+compilado) e um Blueprint `render.yaml` (web service Docker + PostgreSQL gerenciado, região Virginia).
+
+1. No Render: **New › Blueprint**, escolha este repositório. O Render cria o banco e o serviço, gera o
+   `APP_JWT_SECRET` e liga as variáveis do banco (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`).
+2. Abra a URL `https://<serviço>.onrender.com` e **crie sua conta imediatamente** (o cadastro fica aberto até você
+   fechá-lo).
+3. No painel do serviço, em *Environment*, mude `APP_REGISTRATION_ENABLED` para `false`.
+4. Opcional, no mesmo lugar: `ANTHROPIC_API_KEY` (assistente) e `TELEGRAM_BOT_TOKEN` (bot).
+
+Cada push na `main` gera um novo deploy. A imagem não roda testes; rode-os antes do push.
+
+**Planos.** O `render.yaml` usa os planos gratuitos, que servem para experimentar, não para uso diário:
+
+- o web service gratuito hiberna após ~15 min sem acesso (a primeira abertura seguinte demora ~1 min) e, enquanto
+  hiberna, o bot do Telegram não responde e o resumo diário não sai;
+- o PostgreSQL gratuito **expira 30 dias após a criação** (os dados são apagados) e não tem backup.
+
+Para uso real, troque no painel o serviço para *Starter* e o banco para *Basic* (planos pagos, com backup diário).
+
+Rodar a imagem localmente (requer Docker): `docker build -t assistente-cg .` e
+`docker run -p 8080:8080 --env-file .env assistente-cg` (o `.env` precisa de `DB_URL` acessível pelo container).
+
 ## Backup e restauração (Docker)
 
 ```bash
@@ -255,4 +280,6 @@ docker compose exec -T postgres pg_restore -U assistente -d assistente_cg --clea
 - Logs sem senhas, tokens ou corpos de requisição (inclusive erros do provedor de IA).
 - Telegram: token só no servidor; código de pareamento guardado só como hash, uso único, expira em 10 min;
   5 tentativas erradas por chat por hora; mensagens não são logadas.
+- Content-Security-Policy: `default-src 'none'` na API; no frontend, só recursos da própria origem (sem scripts
+  inline, exceto o `onload` do CSS liberado por hash).
 - IA: chave só no servidor, ferramentas internas sem SQL, ações sensíveis só com confirmação, limite de mensagens por hora.
