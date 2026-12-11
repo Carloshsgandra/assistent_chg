@@ -1,0 +1,32 @@
+ASSISTENTE CG - VERSÃO PARA WINDOWS
+
+O QUE PRECISA
+- Windows 10 ou 11, 64 bits.
+- Java 21. Para instalar, abra o PowerShell e rode:
+    winget install EclipseAdoptium.Temurin.21.JRE
+  Ou baixe em https://adoptium.net/temurin/releases/?version=21 (Windows x64, JRE, .msi).
+
+COMO USAR
+1. Extraia este zip numa pasta (por exemplo, Documentos\AssistenteCG-app).
+   Não rode de dentro do zip.
+2. Dê dois cliques em Iniciar-Assistente-CG.bat.
+   Se o Windows mostrar "O Windows protegeu o computador", clique em
+   "Mais informações" e depois em "Executar assim mesmo".
+   Se o Firewall perguntar, pode negar: o app só atende o próprio computador.
+3. O navegador abre em http://localhost:8081. Crie sua conta na primeira vez.
+4. Para encerrar, feche a janela preta.
+
+ONDE FICAM OS DADOS
+- C:\Users\SEU_USUARIO\AssistenteCG
+  - db\                  banco de dados (não apague)
+  - segredo-tokens.txt   chave de login gerada na primeira vez (não envie a ninguém)
+  - config.properties    configuração opcional (veja config.properties.exemplo)
+- Para fazer backup, feche o app e copie a pasta AssistenteCG inteira.
+- Atualizar o app = trocar o assistente-cg.jar. Os dados continuam na pasta acima.
+
+PROBLEMAS COMUNS
+- "UnsupportedClassVersionError": o Java instalado é antigo. Instale o Java 21.
+- "Address already in use" / porta em uso: outro programa usa a 8081.
+  Crie o config.properties com server.port=8082 (por exemplo).
+- O banco não inicia: instale o "Microsoft Visual C++ Redistributable" (x64)
+  em https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist

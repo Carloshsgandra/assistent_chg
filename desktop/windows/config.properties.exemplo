@@ -1,0 +1,16 @@
+# Configuração opcional do Assistente CG.
+# Para usar: copie este arquivo para C:\Users\SEU_USUARIO\AssistenteCG\config.properties
+# e preencha só o que precisar. Reinicie o app depois de mudar.
+# Este arquivo guarda chaves secretas: não envie para ninguém.
+
+# Porta do app no navegador (padrão 8081).
+#server.port=8081
+
+# Assistente com IA (chave da API da Anthropic). Sem ela, o resto do app funciona normalmente.
+#app.assistant.api-key=
+
+# Bot do Telegram (token do @BotFather).
+#app.telegram.bot-token=
+
+# Depois de criar sua conta, desligue novos cadastros:
+#app.security.registration-enabled=false

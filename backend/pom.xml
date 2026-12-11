@@ -18,6 +18,8 @@
 		<embedded-postgres.version>2.2.3</embedded-postgres.version>
 		<embedded-postgres-binaries.version>18.7.0</embedded-postgres-binaries.version>
 		<anthropic-java.version>3.16.0</anthropic-java.version>
+		<!-- O perfil desktop leva o PostgreSQL embarcado para dentro do .jar. -->
+		<embedded-postgres.scope>test</embedded-postgres.scope>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -104,7 +106,7 @@
 			<groupId>io.zonky.test</groupId>
 			<artifactId>embedded-postgres</artifactId>
 			<version>${embedded-postgres.version}</version>
-			<scope>test</scope>
+			<scope>${embedded-postgres.scope}</scope>
 		</dependency>
 	</dependencies>
 
@@ -128,5 +130,67 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!--
+			Versão de computador (Windows, Linux, macOS): um .jar com API, telas e PostgreSQL embarcado.
+			Gere com scripts/empacotar-desktop.sh (compila o frontend antes).
+		-->
+		<profile>
+			<id>desktop</id>
+			<properties>
+				<embedded-postgres.scope>compile</embedded-postgres.scope>
+				<start-class>br.com.chg.assistente.desktop.DesktopApplication</start-class>
+			</properties>
+			<build>
+				<resources>
+					<resource>
+						<directory>src/main/resources</directory>
+					</resource>
+					<resource>
+						<directory>${project.basedir}/../frontend/dist/frontend/browser</directory>
+						<targetPath>static</targetPath>
+					</resource>
+				</resources>
+				<plugins>
+					<plugin>
+						<groupId>org.springframework.boot</groupId>
+						<artifactId>spring-boot-maven-plugin</artifactId>
+						<configuration>
+							<!-- Só Windows e Linux x64: os binários de macOS e Alpine somam ~85 MB. -->
+							<excludes>
+								<exclude>
+									<groupId>io.zonky.test.postgres</groupId>
+									<artifactId>embedded-postgres-binaries-darwin-amd64</artifactId>
+								</exclude>
+								<exclude>
+									<groupId>io.zonky.test.postgres</groupId>
+									<artifactId>embedded-postgres-binaries-linux-amd64-alpine</artifactId>
+								</exclude>
+							</excludes>
+						</configuration>
+					</plugin>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>build-helper-maven-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>desktop-sources</id>
+								<phase>generate-sources</phase>
+								<goals>
+									<goal>add-source</goal>
+								</goals>
+								<configuration>
+									<sources>
+										<source>src/desktop/java</source>
+									</sources>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

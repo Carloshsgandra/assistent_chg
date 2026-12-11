@@ -246,6 +246,25 @@ Tire `--dry-run` para gravar. Formato do JSON: chaves `categories`, `goals`, `sa
 mesmos campos da API (`savings[].goal` liga a caixinha a uma meta pelo título). Guarde os arquivos de dados em
 `dados-pessoais/`, que é ignorado pelo git.
 
+## Versão para Windows (zip)
+
+Um único `.jar` com API, telas e PostgreSQL embarcado (perfil Maven `desktop`, classe
+`DesktopApplication`). No Windows só precisa do Java 21. Gere o zip com:
+
+```bash
+./scripts/empacotar-desktop.sh
+```
+
+Saída: `backend/target/desktop/AssistenteCG-windows.zip`, com o `.jar`, `Iniciar-Assistente-CG.bat`,
+`LEIA-ME.txt` e `config.properties.exemplo` (fontes em `desktop/windows/`).
+
+- Os dados ficam em `%USERPROFILE%\AssistenteCG`: banco em `db\`, segredo dos tokens gerado na primeira
+  execução e `config.properties` opcional para porta, chave da IA e token do Telegram.
+- O app atende só em `127.0.0.1:8081` e abre o navegador sozinho.
+- O mesmo `.jar` roda no Linux x64.
+- Testado no Linux (cadastro, carga do plano, reinício com dados preservados, troca de porta pelo
+  `config.properties`). No Windows real ainda não foi testado.
+
 ## Deploy no Render
 
 O repositório tem um `Dockerfile` (imagem única: o Spring Boot serve a API em `/api` e o frontend Angular já
