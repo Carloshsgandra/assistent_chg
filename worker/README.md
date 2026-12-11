@@ -19,15 +19,15 @@ sem nenhuma mudança.
 | Finanças: categorias, lançamentos, fixos, limites, dívidas, caixinhas, resumo, importação CSV | ✅ fase 1 |
 | Tarefas, recorrência, prioridades do dia | ✅ fase 2 |
 | Objetivos (Vision Board) com métrica e etapas | ✅ fase 2, sem imagens |
-| Painel do dia com alertas de tarefas, metas e finanças | ✅ fase 2, sem agenda e hábitos |
+| Painel do dia com agenda, hábitos e alertas de tarefas, metas, finanças, estudos e decisões | ✅ fase 4 |
 | Telegram por webhook: vínculo, /hoje, /tarefas, /nova, /semana, /notificacoes, /sair e resumo diário | ✅ fase 2 |
-| Exportação de dados | ✅ perfil, tarefas, metas e finanças |
+| Exportação de dados | ✅ todos os módulos migrados |
 | Assistente com IA: conversas, ferramentas de leitura, propostas com confirmação, memórias | ✅ fase 3 |
 | Assistente no Telegram (texto livre, /novaconversa, botões Confirmar/Recusar) | ✅ fase 3 |
-| Agenda, hábitos, estudos, carreira, saúde, diário, decisões, relatórios, revisão, imagens | ❌ depois |
-
-Enquanto um módulo não foi migrado, a tela dele mostra "Recurso não encontrado". No painel, a agenda e os
-hábitos aparecem vazios.
+| Agenda (compromissos recorrentes), hábitos, diário, decisões, saúde (treino e sono) | ✅ fase 4 |
+| Estudos (disciplinas, sessões com revisão espaçada, provas, materiais) e carreira | ✅ fase 4 |
+| Revisão semanal/mensal e relatórios (tendências, finanças, padrões) | ✅ fase 4 |
+| Imagens dos objetivos | ❌ depois |
 
 ## Diferenças em relação à versão Java
 
@@ -40,10 +40,11 @@ hábitos aparecem vazios.
   (webhook), protegido por um segredo no cabeçalho `X-Telegram-Bot-Api-Secret-Token`. Updates repetidos são
   ignorados. O resumo diário roda num cron a cada 15 minutos e respeita o horário e o fuso de cada usuário.
 - **/semana no Telegram:** mostra tarefas concluídas (com a semana anterior), quanto foi pago e quanto foi
-  recebido. Estudos, treinos e hábitos entram quando esses módulos forem migrados.
+  recebido. Estudos, treinos e hábitos ainda não aparecem nele.
 - **Assistente com IA:** usa o SDK oficial da Anthropic, com `claude-opus-5-5`, esforço `medium` e fallback do
   servidor ligado (`fallbacks: "default"`): se um filtro de segurança recusar, a própria API tenta um modelo
-  alternativo. O modelo só enxerga o que existe nesta versão: painel, tarefas, objetivos, finanças e memórias. Ele
+  alternativo. O modelo lê painel, tarefas, agenda, objetivos, finanças e memórias; estudos, carreira, saúde, diário e
+  decisões ainda não têm ferramenta. Ele
   nunca acessa o banco nem escreve SQL. Criar ou planejar tarefas e guardar memórias vira uma proposta, e nada
   acontece sem você confirmar. O limite padrão é de 30 mensagens por hora por conta, guardado no D1.
 - **Texto livre no Telegram:** vai para o assistente quando `ANTHROPIC_API_KEY` está definida. Senão, o bot

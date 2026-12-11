@@ -7,6 +7,7 @@ import { ApiError, isUuid, json, newId, noContent, nowIso, pathId, readJson, str
   '../lib/http';
 import { isValidDate, isValidMonth, todayIn } from '../lib/dates';
 import { Validator } from '../lib/validation';
+import { occurrences } from './agenda';
 import { requireAuth } from './auth';
 import { dashboard } from './dashboard';
 import { summary } from './finance';
@@ -253,7 +254,7 @@ const TOOLS: Tool[] = [
     { view: enumProp('Visão', VIEWS) }, ['view'],
     async (c, i) => (await listTasks(c.env.DB, c.userId, c.today, oneOf(i, 'view', VIEWS, true) as TaskView, null))
       .slice(0, 60).map(compact)),
-  tool('get_agenda', 'Tarefas abertas planejadas ou com prazo entre duas datas (máx. 31 dias). Use para planejar a semana. A agenda de compromissos ainda não existe nesta versão.',
+  tool('get_agenda', 'Compromissos (ocorrências da agenda) e tarefas abertas planejadas ou com prazo entre duas datas (máx. 31 dias). Use para planejar a semana.',
     { from: dateProp('Data inicial'), to: dateProp('Data final') }, ['from', 'to'], async (c, i) => {
       const from = date(i, 'from', true)!;
       const to = date(i, 'to', true)!;
@@ -263,7 +264,10 @@ const TOOLS: Tool[] = [
       const inRange = (d: string | null) => d !== null && d >= from && d <= to;
       const tasks = (await listTasks(c.env.DB, c.userId, c.today, 'OPEN', null))
         .filter((t) => inRange(t.plannedDate) || inRange(t.dueDate)).map(compact);
-      return { events: [], tasks };
+      const events = (await occurrences(c.env.DB, c.userId, from, to)).map((o) => ({ date: o.date, title: o.title,
+        startTime: o.startTime?.slice(0, 5) ?? null, endTime: o.endTime?.slice(0, 5) ?? null, allDay: o.allDay,
+        location: o.location, kind: o.kind }));
+      return { events, tasks };
     }),
   tool('get_finance_month', 'Resumo financeiro do mês: receitas e despesas (total, realizado, pendente), saldo realizado e projetado, gastos por categoria e limites, contas a vencer, caixinhas e dívidas.',
     { month: { type: 'string', description: 'Mês no formato AAAA-MM. Omita para o mês atual.' } }, [], async (c, i) => {
@@ -350,7 +354,7 @@ async function runTool(ctx: ToolCtx, name: string, input: unknown): Promise<{ co
 const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 
 async function systemPrompt(db: D1Database, userId: string, today: string, tz: string): Promise<string> {
-  let s = `Você é o assistente pessoal do Assistente CG, um sistema de organização de vida de uma única pessoa. Nesta versão do servidor existem tarefas, objetivos, finanças e o painel do dia; agenda de compromissos, hábitos, estudos, carreira, saúde, diário e decisões ainda não estão disponíveis.
+  let s = `Você é o assistente pessoal do Assistente CG, um sistema de organização de vida de uma única pessoa. Suas ferramentas leem tarefas, objetivos, finanças, a agenda de compromissos e o painel do dia (que inclui hábitos e alertas). Hábitos em detalhe, estudos, carreira, saúde, diário e decisões existem no app, mas você não os lê: se perguntarem, diga isso e indique a tela.
 
 Como trabalhar:
 - Responda em português do Brasil, de forma direta e honesta. Discorde quando os dados mostrarem outra coisa.

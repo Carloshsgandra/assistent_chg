@@ -318,3 +318,22 @@ navegador com um Claude falso local: conversa, proposta, botão Confirmar e tare
 publicada.
 
 **Próximo:** agenda, hábitos, estudos, carreira, saúde, diário, decisões, relatórios, revisão e imagens.
+
+## Cloudflare Workers — fase 4 ✅ (2026-12-11)
+
+Motivo: as telas desses módulos mostravam "Recurso não encontrado." no site publicado, porque o Worker ainda não
+tinha as rotas.
+
+**Feito:**
+- Migração `0004_life_modules.sql` com as tabelas de agenda, hábitos, diário, decisões, saúde, estudos e carreira.
+- Rotas portadas da versão Java, com as mesmas mensagens e códigos de erro: `/api/events`, `/api/habits`,
+  `/api/journal`, `/api/decisions`, `/api/health/*` (o `/api/health` público continua sendo o health check),
+  `/api/studies/*`, `/api/career/*`, `/api/reviews` e `/api/reports/*`.
+- Painel: compromissos do dia entram na carga, hábitos do dia e consistência semanal, alertas de provas, revisões
+  de estudo e decisões a revisar.
+- Exportação com agenda, hábitos, diário, decisões, saúde, estudos e carreira.
+- Assistente: a ferramenta de agenda passa a trazer os compromissos.
+
+**Testes:** typecheck e 74 testes (11 novos cobrindo todos os módulos portados).
+
+**Ainda não feito:** imagens dos objetivos; o /semana do Telegram ainda não mostra estudos, treinos e hábitos.

@@ -6,6 +6,9 @@ import { requireAuth } from './auth';
 import { summary } from './finance';
 import { listGoals } from './goals';
 import { completedSince, listTasks, prioritiesOf, userToday, type TaskResponse } from './tasks';
+import { durationMinutes, listHabits, occurrences } from './agenda';
+import { listDecisions } from './life';
+import { assessmentsOf, ASSESSMENT_SOON_DAYS, pendingReviews } from './studies';
 
 type App = Hono<{ Bindings: Env; Variables: { userId: string } }>;
 
@@ -90,10 +93,43 @@ async function financeAlerts(c: AppContext, today: string): Promise<Alert[]> {
   return alerts;
 }
 
-/**
- * Visão do dia montada só com dados registrados. Agenda e hábitos ainda não existem nesta versão do servidor:
- * vêm vazios.
- */
+/** Provas/trabalhos próximos ou atrasados e revisões de estudo pendentes. */
+async function studyAlerts(db: D1Database, userId: string, today: string): Promise<Alert[]> {
+  const alerts: Alert[] = [];
+  const open = (await assessmentsOf(db, userId))
+    .filter((a) => !a.done && a.due_date <= addDays(today, ASSESSMENT_SOON_DAYS));
+  const late = open.filter((a) => a.due_date < today).length;
+  const soon = open.length - late;
+  if (soon > 0) {
+    const next = open.find((a) => a.due_date >= today)!;
+    alerts.push({ code: 'ASSESSMENTS_SOON', severity: 'WARNING',
+      message: soon === 1 ? `“${next.title}” é em até ${ASSESSMENT_SOON_DAYS} dias.`
+        : `${soon} provas/trabalhos nos próximos ${ASSESSMENT_SOON_DAYS} dias.`,
+      link: '/estudos?aba=avaliacoes' });
+  }
+  if (late > 0) {
+    alerts.push({ code: 'ASSESSMENTS_LATE', severity: 'INFO',
+      message: `${late}${late === 1 ? ' avaliação passou' : ' avaliações passaram'} da data sem ser marcada como feita. Registre a nota ou marque como entregue.`,
+      link: '/estudos?aba=avaliacoes' });
+  }
+  const due = (await pendingReviews(db, userId, today)).length;
+  if (due > 0) {
+    alerts.push({ code: 'REVIEWS_DUE', severity: 'INFO',
+      message: due === 1 ? '1 revisão de estudo pendente.' : `${due} revisões de estudo pendentes.`, link: '/estudos' });
+  }
+  return alerts;
+}
+
+/** Decisões que chegaram à data de revisão. */
+async function decisionAlerts(db: D1Database, userId: string, today: string): Promise<Alert[]> {
+  const due = (await listDecisions(db, userId, today, null)).filter((d) => d.reviewDue).length;
+  if (due === 0) return [];
+  return [{ code: 'DECISIONS_TO_REVIEW', severity: 'INFO',
+    message: `${due === 1 ? '1 decisão chegou' : `${due} decisões chegaram`} à data de revisão. Registre o que aconteceu e o que aprendeu.`,
+    link: '/decisoes' }];
+}
+
+/** Visão do dia montada só com dados registrados. */
 export async function dashboard(env: Env, userId: string) {
   const db = env.DB;
   const c = userContext(env, userId);
@@ -105,25 +141,33 @@ export async function dashboard(env: Env, userId: string) {
     listTasks(db, userId, today, 'OPEN', null),
     listGoals(db, userId, null, 'ACTIVE'),
   ]);
+  const events = await occurrences(db, userId, today, today);
+  const habitList = await listHabits(db, userId, today, today, false);
+  const consistencies = habitList.map((h) => h.stats.consistency).filter((x): x is number => x !== null);
+  const habitConsistency = consistencies.length === 0 ? null
+    : Math.round(consistencies.reduce((a, b) => a + b, 0) / consistencies.length);
   const priorityIds = new Set(priorities.map((p) => p.id));
   const others = todayTasks.filter((t) => !priorityIds.has(t.id));
-  const l = load(0, [...priorities, ...others]);
+  const l = load(events.reduce((a, o) => a + durationMinutes(o), 0), [...priorities, ...others]);
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const alerts = baseAlerts(today, overdue.length, open.length, priorities.length, l, goals);
   alerts.push(...await financeAlerts(c, today));
+  alerts.push(...await studyAlerts(db, userId, today));
+  alerts.push(...await decisionAlerts(db, userId, today));
   return {
     date: today,
-    events: [],
+    events,
     priorities,
     todayTasks: others.slice(0, LIST_LIMIT),
     todayTasksTotal: others.length,
     overdueTasks: overdue.slice(0, 5),
     overdueTotal: overdue.length,
-    habits: [],
+    habits: habitList.filter((h) => h.scheduledToday)
+      .map((h) => ({ id: h.id, name: h.name, done: h.doneToday, streak: h.stats.streak })),
     goals: goals.slice(0, 6).map((g) => ({ id: g.id, title: g.title, category: g.category, progress: g.progress,
       hasPlan: g.hasPlan, deadline: g.deadline, imageId: g.imageId })),
     load: l,
-    week: { tasksCompleted: await completedSince(db, userId, since), habitConsistency: null, openTasks: open.length },
+    week: { tasksCompleted: await completedSince(db, userId, since), habitConsistency, openTasks: open.length },
     alerts,
   };
 }

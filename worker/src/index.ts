@@ -3,7 +3,13 @@ import type { Env } from './lib/http';
 import { ApiError, json, problem } from './lib/http';
 import { cleanupAuth, currentUser, registerAuthRoutes, requireAuth, userResponse } from './routes/auth';
 import { exportAssistant, registerAssistantRoutes } from './routes/assistant';
+import { exportEvents, exportHabits, registerAgendaRoutes } from './routes/agenda';
+import { exportCareer, registerCareerRoutes } from './routes/career';
 import { registerDashboardRoutes } from './routes/dashboard';
+import { exportLife, registerLifeRoutes } from './routes/life';
+import { registerReportRoutes } from './routes/reports';
+import { registerReviewRoutes } from './routes/reviews';
+import { exportStudies, registerStudyRoutes } from './routes/studies';
 import { exportFinance, registerFinanceRoutes } from './routes/finance';
 import { listGoals, registerGoalRoutes } from './routes/goals';
 import { exportTasks, registerTaskRoutes } from './routes/tasks';
@@ -49,16 +55,31 @@ registerGoalRoutes(app);
 registerDashboardRoutes(app);
 registerTelegramRoutes(app);
 registerAssistantRoutes(app);
+registerAgendaRoutes(app);
+registerLifeRoutes(app);
+registerStudyRoutes(app);
+registerCareerRoutes(app);
+registerReviewRoutes(app);
+registerReportRoutes(app);
 
 app.get('/api/users/me/export', requireAuth, async (c) => {
   const user = await currentUser(c);
   const userId = c.get('userId');
+  const today = todayIn(user.timezone);
+  const life = await exportLife(c.env.DB, userId, today);
   const data = {
     exportedAt: new Date().toISOString(),
     profile: userResponse(user),
-    tasks: await exportTasks(c.env.DB, userId, todayIn(user.timezone)),
+    tasks: await exportTasks(c.env.DB, userId, today),
+    events: await exportEvents(c.env.DB, userId),
+    habits: await exportHabits(c.env.DB, userId),
     goals: await listGoals(c.env.DB, userId, null, null),
     finance: await exportFinance(c),
+    journal: life.journal,
+    decisions: life.decisions,
+    health: life.health,
+    studies: await exportStudies(c.env.DB, userId, today),
+    career: await exportCareer(c.env.DB, userId),
     assistant: await exportAssistant(c.env.DB, userId),
   };
   return json(data, 200, { 'Content-Disposition': 'attachment; filename="assistente-cg-dados.json"' });

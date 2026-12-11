@@ -24,7 +24,7 @@ const DEFAULT_EXPENSES = ['Moradia', 'Alimentação', 'Transporte', 'Saúde', 'E
 const DEFAULT_INCOMES = ['Salário', 'Renda extra', 'Outros'];
 
 interface CategoryRow { id: string; name: string; kind: Kind; archived: number }
-interface TxRow {
+export interface TxRow {
   id: string; kind: Kind; description: string; amount_cents: number; due_date: string; paid_cents: number | null;
   paid_date: string | null; category_id: string | null; fixed: number; debt_id: string | null;
   source_id: string | null; notes: string | null;
@@ -71,7 +71,7 @@ function txResponse(t: TxRow, cats: Map<string, CategoryRow>, todayDate: string)
   };
 }
 
-async function txBetween(c: AppContext, from: string, to: string): Promise<TxRow[]> {
+export async function txBetween(c: AppContext, from: string, to: string): Promise<TxRow[]> {
   const { results } = await c.env.DB.prepare(
     'SELECT * FROM fin_transactions WHERE user_id = ? AND due_date BETWEEN ? AND ? ORDER BY due_date, created_at, rowid',
   ).bind(c.get('userId'), from, to).all<TxRow>();
