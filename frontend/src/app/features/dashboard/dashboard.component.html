@@ -1,0 +1,62 @@
+<section class="hero rise">
+  <p class="eyebrow">{{ today() }}</p>
+  <h1 class="display">{{ heading() }}</h1>
+  <p class="lead">
+    Este painel mostra apenas o que você registrar. Nada aqui é estimado ou inventado — quando um módulo
+    estiver vazio, ele vai dizer isso.
+  </p>
+</section>
+
+<div class="grid">
+  <section class="panel block rise" aria-labelledby="base-title">
+    <header>
+      <h2 id="base-title">Sua base</h2>
+      <p class="muted">O que já está configurado nesta conta.</p>
+    </header>
+    @if (user(); as u) {
+      <ul class="checklist">
+        <li>
+          <span class="check" aria-hidden="true">✓</span>
+          <div>
+            <strong>Conta ativa</strong>
+            <span class="muted">Criada em {{ memberSince() }}</span>
+          </div>
+        </li>
+        <li>
+          <span class="check" aria-hidden="true">✓</span>
+          <div>
+            <strong>Fuso horário: {{ u.timezone }}</strong>
+            <span class="muted">Usado em saudações, prazos e lembretes.</span>
+          </div>
+          <a routerLink="/configuracoes" fragment="perfil" class="btn secondary sm">Ajustar</a>
+        </li>
+        <li>
+          <span class="check" aria-hidden="true">✓</span>
+          <div>
+            <strong>Seus dados sob seu controle</strong>
+            <span class="muted">Exportação e exclusão disponíveis a qualquer momento.</span>
+          </div>
+          <a routerLink="/configuracoes" fragment="privacidade" class="btn secondary sm">Ver</a>
+        </li>
+      </ul>
+    }
+  </section>
+
+  <section class="panel block rise" aria-labelledby="next-title">
+    <header>
+      <h2 id="next-title">Próximos módulos</h2>
+      <p class="muted">Construídos em etapas, cada um funcional antes do seguinte.</p>
+    </header>
+    <ol class="roadmap">
+      @for (stage of roadmap; track stage.phase) {
+        <li>
+          <span class="phase">{{ stage.phase }}</span>
+          <div>
+            <strong>{{ stage.title }}</strong>
+            <span class="muted">{{ stage.description }}</span>
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+</div>

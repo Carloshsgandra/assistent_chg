@@ -1,0 +1,157 @@
+<header class="page-head rise">
+  <p class="eyebrow">Conta</p>
+  <h1 class="display">Configurações</h1>
+</header>
+
+<section id="perfil" class="section rise" aria-labelledby="perfil-title">
+  <div class="intro">
+    <h2 id="perfil-title">Perfil</h2>
+    <p class="muted">O fuso horário define saudações, prazos e lembretes.</p>
+  </div>
+  <form class="panel body" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+    @if (profileError()) { <p class="form-alert" role="alert">{{ profileError() }}</p> }
+    <div class="field">
+      <label for="email">E-mail</label>
+      <input id="email" [value]="user()?.email ?? ''" readonly />
+    </div>
+    <div class="field">
+      <label for="name">Nome</label>
+      <input id="name" formControlName="name" autocomplete="name"
+        [attr.aria-invalid]="profileForm.controls.name.invalid && profileForm.controls.name.touched" />
+      @if (profileForm.controls.name.invalid && profileForm.controls.name.touched) {
+        <span class="error">Informe seu nome (até 120 caracteres).</span>
+      }
+    </div>
+    <div class="field">
+      <label for="timezone">Fuso horário</label>
+      <select id="timezone" formControlName="timezone">
+        @for (tz of timezones; track tz) { <option [value]="tz">{{ tz }}</option> }
+      </select>
+    </div>
+    <div class="actions">
+      <button class="btn primary" type="submit" [disabled]="savingProfile() || profileForm.pristine">
+        @if (savingProfile()) { <span class="spinner" aria-hidden="true"></span> }
+        Salvar alterações
+      </button>
+    </div>
+  </form>
+</section>
+
+<section id="aparencia" class="section rise" aria-labelledby="aparencia-title">
+  <div class="intro">
+    <h2 id="aparencia-title">Aparência</h2>
+    <p class="muted">Salvo neste navegador.</p>
+  </div>
+  <div class="panel body">
+    <div class="segmented" role="radiogroup" aria-label="Tema">
+      @for (opt of themeOptions; track opt.value) {
+        <button type="button" role="radio" [attr.aria-checked]="theme.preference() === opt.value"
+          [class.on]="theme.preference() === opt.value" (click)="theme.set(opt.value)">
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+  </div>
+</section>
+
+<section id="seguranca" class="section rise" aria-labelledby="seguranca-title">
+  <div class="intro">
+    <h2 id="seguranca-title">Segurança</h2>
+    <p class="muted">Trocar a senha encerra as sessões nos outros dispositivos.</p>
+  </div>
+  <div class="stack">
+    <form class="panel body" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+      @if (passwordError()) { <p class="form-alert" role="alert">{{ passwordError() }}</p> }
+      <div class="field">
+        <label for="current">Senha atual</label>
+        <input id="current" type="password" formControlName="currentPassword" autocomplete="current-password" />
+      </div>
+      <div class="field">
+        <label for="new">Nova senha</label>
+        <input id="new" type="password" formControlName="newPassword" autocomplete="new-password"
+          [attr.aria-invalid]="passwordForm.controls.newPassword.invalid && passwordForm.controls.newPassword.touched" />
+        <span class="hint">Mínimo de 10 caracteres.</span>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit" [disabled]="savingPassword()">
+          @if (savingPassword()) { <span class="spinner" aria-hidden="true"></span> }
+          Alterar senha
+        </button>
+      </div>
+    </form>
+
+    <div class="panel body">
+      <div class="row-head">
+        <h3>Sessões ativas</h3>
+        <button type="button" class="btn secondary sm" (click)="logoutEverywhere()" [disabled]="endingSessions()">
+          Encerrar todas
+        </button>
+      </div>
+      @if (sessionsError()) {
+        <p class="form-alert" role="alert">{{ sessionsError() }}
+          <button type="button" class="btn ghost sm" (click)="loadSessions()">Tentar novamente</button>
+        </p>
+      } @else if (sessions() === null) {
+        <p class="muted">Carregando…</p>
+      } @else {
+        <ul class="sessions">
+          @for (s of sessions(); track s.id) {
+            <li>
+              <strong>{{ describeAgent(s.userAgent) }}</strong>
+              <span class="muted">Iniciada em {{ formatDate()(s.createdAt) }} · expira em {{ formatDate()(s.expiresAt) }}</span>
+            </li>
+          } @empty {
+            <li class="muted">Nenhuma sessão ativa.</li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</section>
+
+<section id="privacidade" class="section rise" aria-labelledby="privacidade-title">
+  <div class="intro">
+    <h2 id="privacidade-title">Privacidade e dados</h2>
+    <p class="muted">Seus dados pertencem a você.</p>
+  </div>
+  <div class="stack">
+    <div class="panel body row">
+      <div>
+        <h3>Exportar dados</h3>
+        <p class="muted">Baixe um arquivo JSON com tudo o que está armazenado na sua conta.</p>
+      </div>
+      <button type="button" class="btn secondary" (click)="exportData()" [disabled]="exporting()">
+        @if (exporting()) { <span class="spinner" aria-hidden="true"></span> }
+        Exportar
+      </button>
+    </div>
+
+    <div class="panel body danger-zone">
+      <div class="row">
+        <div>
+          <h3>Excluir conta</h3>
+          <p class="muted">Remove permanentemente a conta e todos os dados. Não pode ser desfeito.</p>
+        </div>
+        @if (!confirmingDelete()) {
+          <button type="button" class="btn secondary" (click)="confirmingDelete.set(true)">Excluir conta…</button>
+        }
+      </div>
+      @if (confirmingDelete()) {
+        <form [formGroup]="deleteForm" (ngSubmit)="deleteAccount()" novalidate class="confirm">
+          @if (deleteError()) { <p class="form-alert" role="alert">{{ deleteError() }}</p> }
+          <div class="field">
+            <label for="delete-password">Confirme com sua senha</label>
+            <input id="delete-password" type="password" formControlName="password" autocomplete="current-password" />
+          </div>
+          <div class="actions">
+            <button type="button" class="btn ghost" (click)="cancelDelete()">Cancelar</button>
+            <button type="submit" class="btn danger" [disabled]="deleting()">
+              @if (deleting()) { <span class="spinner" aria-hidden="true"></span> }
+              Excluir definitivamente
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
+</section>

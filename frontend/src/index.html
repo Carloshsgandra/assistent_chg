@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Assistente CG</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Assistente CG — central de comando pessoal.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    // Aplica o tema antes da renderização para evitar flash de cor errada.
+    (function () {
+      try {
+        var pref = localStorage.getItem('cg-theme') || 'system';
+        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset['theme'] = dark ? 'dark' : 'light';
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

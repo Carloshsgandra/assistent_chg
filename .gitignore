@@ -1,0 +1,21 @@
+# Segredos
+.env
+*.env.local
+
+# Backend
+backend/target/
+backend/.local-db/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Backups locais
+backups/
+
+# IDE / SO
+.idea/
+.vscode/
+*.iml
+.DS_Store

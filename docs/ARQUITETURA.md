@@ -1,0 +1,97 @@
+# Arquitetura
+
+## Visão geral
+
+```
+Navegador (Angular) ──HTTPS──►  API Spring Boot (monólito modular)  ──►  PostgreSQL
+                                     ▲
+Telegram (Fase 5) ──webhook──────────┘   mesma camada de serviços, mesmos dados
+Assistente IA (Fase 4) ── usa apenas serviços internos (ferramentas), nunca SQL direto
+```
+
+O banco é a fonte oficial dos dados. Web, Telegram e IA passam pelos mesmos serviços, com as mesmas regras
+de negócio, validação e permissões.
+
+## Backend — monólito modular
+
+Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o código compartilhado fica em `shared`.
+
+| Pacote | Responsabilidade | Fase |
+|--------|------------------|------|
+| `shared.config` | Segurança HTTP, JWT, CORS, codificador de senhas, propriedades | 1 |
+| `shared.web` | `ApiException` e tratamento global de erros (problem+json) | 1 |
+| `shared.security` | Usuário atual a partir do JWT, cookie de sessão | 1 |
+| `shared.privacy` | Exportação de dados pessoais (cada módulo contribui) | 1 |
+| `users` | Conta, perfil, fuso horário, exclusão | 1 |
+| `auth` | Cadastro, login, sessões (refresh tokens), troca de senha, limite de tentativas | 1 |
+| `dashboard`, `planning`, `tasks`, `habits`, `goals`, `visionboard` | Organização pessoal | 2 |
+| `finance`, `education`, `career`, `health`, `journal`, `decisions` | Desenvolvimento pessoal | 3 |
+| `assistant` | IA com provedor substituível, memória estruturada, ferramentas | 4 |
+| `telegram`, `notifications` | Bot, pareamento, notificações | 5 |
+
+### Regras de dependência
+
+- Um módulo expõe serviços e DTOs; outros módulos não acessam seus repositórios.
+- `auth` depende de `users`; `users` não depende de `auth`.
+- Dados pessoais: todo módulo que guarda dados do usuário implementa `PersonalDataExporter` e referencia
+  `users(id)` com `ON DELETE CASCADE`, garantindo que exportação e exclusão de conta continuem completas.
+
+### Persistência
+
+- Flyway versiona o schema (`backend/src/main/resources/db/migration`). Hibernate só valida (`ddl-auto: validate`).
+- IDs UUID gerados na aplicação. Datas em `TIMESTAMPTZ` (UTC). O fuso do usuário fica no perfil e é aplicado na apresentação e no agendamento.
+- Bloqueio otimista (`@Version`) em entidades editáveis.
+
+### Autenticação
+
+1. Login/cadastro → API devolve **access token JWT (HS256, 15 min)** no corpo e define o cookie
+   `cg_refresh` (token opaco aleatório de 256 bits, `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`).
+2. O frontend guarda o access token só em memória e o envia como `Authorization: Bearer`.
+3. Ao receber 401, o frontend chama `/api/auth/refresh` (uma chamada compartilhada) e repete a requisição.
+4. Cada refresh **rotaciona** o token. Tokens da mesma sessão formam uma família; apresentar um token já
+   trocado revoga a família inteira (proteção contra roubo de cookie).
+5. Trocar a senha ou “encerrar todas as sessões” revoga todos os refresh tokens.
+
+Limitação conhecida: um access token já emitido continua válido até expirar (≤ 15 min) após logout ou troca de senha.
+Conta excluída é recusada imediatamente (o serviço confere a existência do usuário).
+
+CSRF: a API não usa sessão nem cookies de autenticação além do refresh, que é `SameSite=Strict` e restrito a `/api/auth`.
+
+### Erros
+
+`ApiException(status, code, message)` → `application/problem+json` com `code` estável (ex.: `EMAIL_IN_USE`,
+`INVALID_CREDENTIALS`, `TOO_MANY_ATTEMPTS`) e mensagem em pt-BR. Erros inesperados retornam 500 genérico e
+são logados sem dados sensíveis.
+
+## Frontend
+
+```
+src/app/
+├── core/            serviços singleton: api (erros), auth (estado, interceptor, guards), theme, users, ui (toasts, datas)
+├── layout/          shell com sidebar responsiva
+└── features/        uma pasta por módulo (auth, dashboard, settings, …), componentes standalone com lazy loading
+```
+
+- Estado com signals; componentes `OnPush`; aplicação zoneless.
+- Sessão restaurada no `provideAppInitializer` antes da primeira navegação.
+- Somente módulos implementados aparecem na navegação — nenhuma ação simulada.
+- Design: minimalismo editorial; tokens de cor/tipografia em `src/styles.scss`; tema claro/escuro/sistema.
+- Fontes (Inter, Newsreader) empacotadas via `@fontsource` — sem chamadas a CDNs externas.
+
+## Testes
+
+- Backend: testes de unidade puros + testes de integração com o contexto Spring completo, MockMvc e
+  PostgreSQL 18 real embarcado (`io.zonky.test:embedded-postgres`), executando as migrations Flyway.
+- Frontend: Vitest via `ng test` (interceptor de autenticação, utilitários, validação de redirecionamento).
+
+## Decisões registradas
+
+| Decisão | Motivo | Reversível? |
+|---------|--------|-------------|
+| Spring Boot 4.1 / Java 21 | Versão atual com suporte; Java 21 é o LTS instalado | Sim |
+| Angular 21 (não 22) | Angular 22 exige Node ≥ 22.22.3; a máquina tem 22.22.1. Atualizar Node permite migrar | Sim |
+| JWT HS256 com segredo local | Um único serviço emite e valida; sem infraestrutura extra | Sim (trocar por RS256/JWKs) |
+| Refresh token opaco em cookie | Token de longa duração inacessível a JavaScript (mitiga XSS) | Sim |
+| Limitador de login em memória | Instância única; trocar por armazenamento compartilhado se escalar | Sim |
+| PostgreSQL embarcado para testes/dev | Docker indisponível para o usuário atual; testes usam PostgreSQL real, não H2 | Sim |
+| `.npmrc` com `legacy-peer-deps` | Contorna bug do npm (`edgesOut`) na resolução de peers do Vitest | Sim |
