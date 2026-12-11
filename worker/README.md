@@ -22,7 +22,8 @@ sem nenhuma mudança.
 | Painel do dia com alertas de tarefas, metas e finanças | ✅ fase 2, sem agenda e hábitos |
 | Telegram por webhook: vínculo, /hoje, /tarefas, /nova, /semana, /notificacoes, /sair e resumo diário | ✅ fase 2 |
 | Exportação de dados | ✅ perfil, tarefas, metas e finanças |
-| Assistente com IA | ❌ fase 3 |
+| Assistente com IA: conversas, ferramentas de leitura, propostas com confirmação, memórias | ✅ fase 3 |
+| Assistente no Telegram (texto livre, /novaconversa, botões Confirmar/Recusar) | ✅ fase 3 |
 | Agenda, hábitos, estudos, carreira, saúde, diário, decisões, relatórios, revisão, imagens | ❌ depois |
 
 Enquanto um módulo não foi migrado, a tela dele mostra "Recurso não encontrado". No painel, a agenda e os
@@ -40,7 +41,13 @@ hábitos aparecem vazios.
   ignorados. O resumo diário roda num cron a cada 15 minutos e respeita o horário e o fuso de cada usuário.
 - **/semana no Telegram:** mostra tarefas concluídas (com a semana anterior), quanto foi pago e quanto foi
   recebido. Estudos, treinos e hábitos entram quando esses módulos forem migrados.
-- **Texto livre no Telegram:** responde que o assistente com IA ainda não está ativo, até a fase 3.
+- **Assistente com IA:** usa o SDK oficial da Anthropic, com `claude-opus-5-5`, esforço `medium` e fallback do
+  servidor ligado (`fallbacks: "default"`): se um filtro de segurança recusar, a própria API tenta um modelo
+  alternativo. O modelo só enxerga o que existe nesta versão: painel, tarefas, objetivos, finanças e memórias. Ele
+  nunca acessa o banco nem escreve SQL. Criar ou planejar tarefas e guardar memórias vira uma proposta, e nada
+  acontece sem você confirmar. O limite padrão é de 30 mensagens por hora por conta, guardado no D1.
+- **Texto livre no Telegram:** vai para o assistente quando `ANTHROPIC_API_KEY` está definida. Senão, o bot
+  responde com a lista de comandos.
 
 ## Rodar localmente
 
@@ -60,8 +67,9 @@ npm run typecheck
 npm test
 ```
 
-Os testes de API sobem um `wrangler dev` próprio, na porta 8799, com um banco D1 vazio e temporário, e uma API do
-Telegram falsa na porta 8798. Eles cobrem:
+Os testes de API sobem um `wrangler dev` próprio, na porta 8799, com um banco D1 vazio e temporário, uma API do
+Telegram falsa na porta 8798 e uma API da Anthropic falsa na porta 8797. Os testes nunca chamam a Anthropic de
+verdade. Eles cobrem:
 
 - Login, rotação de sessão e detecção de reuso de token.
 - Bloqueio por tentativas de login.
@@ -69,6 +77,9 @@ Telegram falsa na porta 8798. Eles cobrem:
 - Todas as rotas de finanças, incluindo o resumo e a importação de CSV.
 - Tarefas (visões, recorrência, prioridades), objetivos (progresso, etapas) e o painel com os alertas.
 - Telegram: vínculo, segredo do webhook, update repetido, comandos, botões, isolamento entre contas e o cron.
+- Assistente: formato do pedido (modelo, esforço, fallback, ferramentas), laço de ferramentas que devolve a resposta
+  sem alteração, recusa, corte, limite de rodadas e por hora, erro do provedor, propostas que só valem depois de
+  confirmadas e o assistente pelo Telegram.
 - Testes de unidade de dinheiro, datas, CSV, simulação de dívida e hash de senha.
 
 ## Publicar (conta gratuita da Cloudflare)
@@ -102,7 +113,14 @@ Telegram falsa na porta 8798. Eles cobrem:
    TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... node scripts/telegram-webhook.mjs https://assistente-cg.<sua-conta>.workers.dev
    ```
    No app, abra Configurações › Telegram, gere o código e envie `/start CÓDIGO` para o bot.
-8. Depois de criar a conta, troque `REGISTRATION_ENABLED` para `"false"` no `wrangler.jsonc` e rode
+8. (Opcional) Ligue o assistente com IA. Gere a chave em https://platform.claude.com e cole só no prompt do comando.
+   Cada mensagem ao assistente gera custo na sua conta da Anthropic:
+   ```bash
+   npx wrangler secret put ANTHROPIC_API_KEY
+   ```
+   Para mudar o modelo, o esforço ou o limite por hora, use as variáveis `ASSISTANT_MODEL`, `ASSISTANT_EFFORT` e
+   `ASSISTANT_MAX_MESSAGES_PER_HOUR` no `wrangler.jsonc`.
+9. Depois de criar a conta, troque `REGISTRATION_ENABLED` para `"false"` no `wrangler.jsonc` e rode
    `npm run deploy` de novo.
 
 Limites do plano gratuito que importam aqui:

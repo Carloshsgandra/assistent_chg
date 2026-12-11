@@ -13,6 +13,13 @@ export interface Env {
   TELEGRAM_WEBHOOK_SECRET?: string;
   /** Só para testes: endereço alternativo da API do Telegram. */
   TELEGRAM_API_BASE?: string;
+  /** Chave da API da Anthropic (segredo). Sem ela o assistente fica desligado. */
+  ANTHROPIC_API_KEY?: string;
+  /** Só para testes: endereço alternativo da API da Anthropic. */
+  ANTHROPIC_BASE_URL?: string;
+  ASSISTANT_MODEL?: string;
+  ASSISTANT_EFFORT?: string;
+  ASSISTANT_MAX_MESSAGES_PER_HOUR?: string;
 }
 
 export type AppContext = Context<{ Bindings: Env; Variables: { userId: string } }>;

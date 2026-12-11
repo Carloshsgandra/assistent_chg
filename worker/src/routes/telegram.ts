@@ -6,6 +6,7 @@ import { addDays, todayIn } from '../lib/dates';
 import { fromCents } from '../lib/money';
 import { Validator } from '../lib/validation';
 import { requireAuth } from './auth';
+import { assistantStatus, chat, confirmAction, rejectAction, type ActionResponse } from './assistant';
 import { dashboard } from './dashboard';
 import { completeTask, createTask, listTasks, type TaskResponse } from './tasks';
 
@@ -31,11 +32,13 @@ export const HELP = `Comandos:
 /nova <texto> — cria uma tarefa sem data
 /semana — resumo da semana
 /notificacoes — liga/desliga o resumo diário (/notificacoes 7 muda o horário)
-/sair — desvincula este chat`;
+/novaconversa — começa outra conversa com o assistente
+/sair — desvincula este chat
+Qualquer outro texto vai para o assistente (se estiver ativo).`;
 
 interface LinkRow {
   id: string; user_id: string; chat_id: number; username: string | null; notify_daily: number; daily_hour: number;
-  last_digest_on: string | null; created_at: string;
+  last_digest_on: string | null; created_at: string; conversation_id: string | null;
 }
 interface Button { text: string; callback_data: string }
 
@@ -98,8 +101,7 @@ async function status(env: Env, userId: string) {
     configured: configured(env), botUsername: bot, linked: !!link, username: link?.username ?? null,
     linkedAt: link?.created_at ?? null, notifyDaily: link ? link.notify_daily === 1 : true,
     dailyHour: link?.daily_hour ?? 7,
-    // O assistente com IA ainda não existe nesta versão do servidor.
-    assistantAvailable: false,
+    assistantAvailable: assistantStatus(env).configured,
   };
 }
 
@@ -297,14 +299,17 @@ async function onMessage(env: Env, m: any) {
     case '/notificacoes':
       await notifications(env, chatId, link, arg);
       return;
+    case '/novaconversa':
+      await env.DB.prepare('UPDATE telegram_links SET conversation_id = NULL WHERE id = ?').bind(link.id).run();
+      await sendMessage(env, chatId, 'Pronto: a próxima mensagem começa uma conversa nova.');
+      return;
     case '/sair':
       await sendMessage(env, chatId, 'Desvincular este chat da sua conta?', [[
         { text: 'Sim, desvincular', callback_data: 'unlink:yes' }, { text: 'Cancelar', callback_data: 'unlink:no' }]]);
       return;
     default:
-      await sendMessage(env, chatId, command
-        ? `Não conheço esse comando.\n\n${HELP}`
-        : `O assistente com IA ainda não está ativo neste servidor. Use os comandos:\n\n${HELP}`);
+      if (command) await sendMessage(env, chatId, `Não conheço esse comando.\n\n${HELP}`);
+      else await ask(env, chatId, link, text);
   }
 }
 
@@ -353,6 +358,21 @@ async function onCallback(env: Env, cb: any) {
     }
     return;
   }
+  if (parts[0] === 'act' && (parts[1] === 'ok' || parts[1] === 'no') && parts[2]) {
+    try {
+      const id = parts[2].toLowerCase();
+      const a = parts[1] === 'ok' ? await confirmAction(env, link.user_id, id) : await rejectAction(env, link.user_id, id);
+      await answerCallback(env, cb.id, parts[1] === 'ok' ? 'Confirmado' : 'Recusado');
+      const outcome = a.status === 'CONFIRMED' ? `Feito: ${a.result ?? a.summary}`
+        : a.status === 'REJECTED' ? `Recusado: ${a.summary}`
+          : a.status === 'FAILED' ? `Não deu certo: ${a.result}` : a.summary;
+      await sendMessage(env, chatId, outcome);
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      await answerCallback(env, cb.id, err.message.slice(0, 180));
+    }
+    return;
+  }
   if (parts[0] === 'unlink') {
     if (parts[1] === 'yes') {
       await unlink(env.DB, link.user_id);
@@ -364,6 +384,56 @@ async function onCallback(env: Env, cb: any) {
     return;
   }
   await answerCallback(env, cb.id, 'Botão desconhecido.');
+}
+
+async function ask(env: Env, chatId: number, link: LinkRow, text: string) {
+  if (!assistantStatus(env).configured) {
+    await sendMessage(env, chatId, `O assistente com IA não está ativo neste servidor. Use os comandos:\n\n${HELP}`);
+    return;
+  }
+  if (text.length > MAX_TEXT) {
+    await sendMessage(env, chatId, `Mensagem longa demais (máximo de ${MAX_TEXT} caracteres).`);
+    return;
+  }
+  await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
+  let r;
+  try {
+    try {
+      r = await chat(env, link.user_id, link.conversation_id, text);
+    } catch (err) {
+      // A conversa foi apagada no Web App: começa outra.
+      if (!(err instanceof ApiError) || err.code !== 'CONVERSATION_NOT_FOUND') throw err;
+      r = await chat(env, link.user_id, null, text);
+    }
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    await sendMessage(env, chatId, err.message);
+    return;
+  }
+  await env.DB.prepare('UPDATE telegram_links SET conversation_id = ? WHERE id = ?').bind(r.conversationId, link.id).run();
+  await sendLong(env, chatId, r.reply.content);
+  for (const a of r.actions as ActionResponse[]) {
+    await sendMessage(env, chatId, `Proposta: ${a.summary}`, [[
+      { text: 'Confirmar', callback_data: `act:ok:${a.id}` }, { text: 'Recusar', callback_data: `act:no:${a.id}` }]]);
+  }
+}
+
+/** Divide textos longos em mensagens de até 4000 caracteres, de preferência em quebras de linha. */
+export function splitLong(text: string): string[] {
+  let rest = text.trim() === '' ? '(sem resposta)' : text;
+  const out: string[] = [];
+  while (rest.length > MAX_TEXT) {
+    let at = rest.lastIndexOf('\n', MAX_TEXT);
+    if (at < MAX_TEXT / 2) at = MAX_TEXT;
+    out.push(rest.slice(0, at));
+    rest = rest.slice(at).trimStart();
+  }
+  out.push(rest);
+  return out;
+}
+
+async function sendLong(env: Env, chatId: number, text: string) {
+  for (const part of splitLong(text)) await sendMessage(env, chatId, part);
 }
 
 async function timezoneOf(env: Env, userId: string): Promise<string> {

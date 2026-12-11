@@ -230,7 +230,7 @@ export async function countByGoal(db: D1Database, userId: string, goalIds: strin
   return out;
 }
 
-function readTask(v: Validator): TaskInput {
+export function readTask(v: Validator): TaskInput {
   const title = v.text('title', { required: 'Descreva a tarefa.', max: 200, maxMsg: 'Máximo de 200 caracteres.' });
   const notes = v.text('notes', { max: 5000, maxMsg: 'Máximo de 5000 caracteres.' });
   const important = v.bool('important');

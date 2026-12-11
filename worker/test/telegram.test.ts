@@ -43,7 +43,7 @@ describe('telegram: vínculo pelo Web App', () => {
     const c = await newUser();
     let s = (await c.get('/api/telegram/status')).body;
     expect(s).toMatchObject({ configured: true, botUsername: 'cg_teste_bot', linked: false, notifyDaily: true,
-      dailyHour: 7, assistantAvailable: false });
+      dailyHour: 7, assistantAvailable: true });
     const p = await c.post('/api/telegram/pairing-code');
     expect(p.status).toBe(201);
     expect(p.body.code).toMatch(/^[A-HJ-KM-NP-Z2-9]{10}$/);
@@ -140,14 +140,12 @@ describe('telegram: webhook', () => {
     await say(chat, '/notificacoes');
     await say(chat, '/notificacoes 25');
     await say(chat, '/notificacoes 6h');
-    await say(chat, 'oi, tudo bem?');
     await say(chat, '/xyz');
     const texts = (await messages()).map((m) => m.text);
     expect(texts[0]).toBe('Resumo diário desligado.');
     expect(texts[1]).toContain('entre 0 e 23');
     expect(texts[2]).toBe('Resumo diário ligado, às 6h (seu fuso).');
-    expect(texts[3]).toContain('assistente com IA ainda não está ativo');
-    expect(texts[4]).toContain('Não conheço esse comando');
+    expect(texts[3]).toContain('Não conheço esse comando');
     expect((await c.get('/api/telegram/status')).body).toMatchObject({ notifyDaily: true, dailyHour: 6 });
 
     await say(chat, '/sair');

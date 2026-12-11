@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from './lib/http';
 import { ApiError, json, problem } from './lib/http';
 import { cleanupAuth, currentUser, registerAuthRoutes, requireAuth, userResponse } from './routes/auth';
+import { exportAssistant, registerAssistantRoutes } from './routes/assistant';
 import { registerDashboardRoutes } from './routes/dashboard';
 import { exportFinance, registerFinanceRoutes } from './routes/finance';
 import { listGoals, registerGoalRoutes } from './routes/goals';
@@ -47,6 +48,7 @@ registerTaskRoutes(app);
 registerGoalRoutes(app);
 registerDashboardRoutes(app);
 registerTelegramRoutes(app);
+registerAssistantRoutes(app);
 
 app.get('/api/users/me/export', requireAuth, async (c) => {
   const user = await currentUser(c);
@@ -57,6 +59,7 @@ app.get('/api/users/me/export', requireAuth, async (c) => {
     tasks: await exportTasks(c.env.DB, userId, todayIn(user.timezone)),
     goals: await listGoals(c.env.DB, userId, null, null),
     finance: await exportFinance(c),
+    assistant: await exportAssistant(c.env.DB, userId),
   };
   return json(data, 200, { 'Content-Disposition': 'attachment; filename="assistente-cg-dados.json"' });
 });

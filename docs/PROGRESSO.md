@@ -296,3 +296,25 @@ Telegram sem bot configurado.
 um bot criado no @BotFather.
 
 **Próximo:** fase 3, assistente com IA, depois os demais módulos.
+
+## Cloudflare Workers — fase 3 ✅ (2026-12-11)
+
+**Feito:**
+- Assistente com IA no Worker pelo SDK oficial da Anthropic (`@anthropic-ai/sdk`). Usa `claude-opus-5-5`, esforço
+  `medium` e fallback do servidor para recusas.
+- Laço de ferramentas manual. A resposta do modelo volta sem alteração dentro da rodada; entre rodadas, só o texto
+  visível.
+- Ferramentas de leitura: hoje, tarefas, agenda (só tarefas), mês financeiro, objetivos e memórias. Ferramentas de
+  proposta: criar tarefa, planejar tarefa e guardar memória.
+- Toda proposta fica pendente até o usuário confirmar no app ou no Telegram. Confirmações simultâneas executam uma
+  vez só.
+- Conversas, memórias (até 100), limite de 30 mensagens por hora no D1 e exportação dos dados do assistente.
+- Telegram: texto livre vai para o assistente; há /novaconversa e botões Confirmar/Recusar nas propostas.
+
+**Testes:** typecheck e 63 testes, com uma API da Anthropic falsa; a real não é chamada. Também testado no
+navegador com um Claude falso local: conversa, proposta, botão Confirmar e tarefa criada.
+
+**Não verificado:** respostas do modelo real e custo por mensagem. Isso depende da `ANTHROPIC_API_KEY` na conta
+publicada.
+
+**Próximo:** agenda, hábitos, estudos, carreira, saúde, diário, decisões, relatórios, revisão e imagens.

@@ -131,3 +131,14 @@ describe('telegram: comandos e agenda', () => {
     expect(digestDue({ ...link, last_digest_on: '2026-12-11' }, '2026-12-11', 7)).toBe(false);
   });
 });
+
+import { splitLong } from '../src/routes/telegram';
+
+describe('telegram: mensagens longas', () => {
+  it('divide em até 4000 caracteres, de preferência na quebra de linha', () => {
+    const text = `${'a'.repeat(3000)}\n${'b'.repeat(3000)}`;
+    expect(splitLong(text).map((p) => p.length)).toEqual([3000, 3000]);
+    expect(splitLong('x'.repeat(9000)).map((p) => p.length)).toEqual([4000, 4000, 1000]);
+    expect(splitLong('  ')).toEqual(['(sem resposta)']);
+  });
+});

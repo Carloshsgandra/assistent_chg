@@ -268,8 +268,8 @@ Saída: `backend/target/desktop/AssistenteCG-windows.zip`, com o `.jar`, `Inicia
 ## Cloudflare Workers (em migração)
 
 A pasta `worker/` tem uma versão do backend em TypeScript para o plano gratuito da Cloudflare (Workers + D1).
-Já cobre login, conta, finanças, tarefas, objetivos, painel e Telegram (webhook); a IA e os demais módulos vêm nas
-próximas fases. Veja
+Já cobre login, conta, finanças, tarefas, objetivos, painel, Telegram (webhook) e o assistente com IA; os demais
+módulos vêm nas próximas fases. Veja
 [worker/README.md](worker/README.md) para rodar, testar e publicar.
 
 ## Deploy no Render
