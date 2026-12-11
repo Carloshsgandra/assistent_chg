@@ -3,10 +3,10 @@
 Sistema operacional pessoal: uma central de comando para organizar rotina, metas, finanças, estudos e carreira,
 com um assistente de IA crítico e objetivo — acessível pelo Web App e, futuramente, pelo Telegram, sobre os mesmos dados.
 
-> **Estado atual: Fase 4 — Inteligência artificial concluída.** Além da organização (tarefas, agenda, hábitos,
-> objetivos, painel) e do desenvolvimento pessoal (finanças, estudos, carreira, saúde, diário, decisões), há revisão
-> semanal/mensal e um assistente com IA que consulta seus dados reais e só propõe ações — você confirma.
-> O assistente é opcional: sem `ANTHROPIC_API_KEY` ele fica desativado e o resto funciona.
+> **Estado atual: Fase 5 — Telegram concluída.** Além da organização (tarefas, agenda, hábitos, objetivos, painel)
+> e do desenvolvimento pessoal (finanças, estudos, carreira, saúde, diário, decisões), há revisão semanal/mensal,
+> um assistente com IA que consulta seus dados reais e só propõe ações (você confirma) e um bot do Telegram com
+> pareamento seguro, comandos e resumo diário. IA e Telegram são opcionais: sem as chaves, ficam desativados.
 > Veja [docs/PROGRESSO.md](docs/PROGRESSO.md) para o que existe e o que vem a seguir.
 
 ## Stack
@@ -197,6 +197,26 @@ Inteligência artificial (Fase 4) — mesmas regras:
 - Teste local da interface sem chave (roteiro fixo, sem IA, só em dev):
   `DEV_SCRIPTED_AI=true ./mvnw spring-boot:test-run`.
 
+Telegram (Fase 5):
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET    | `/api/telegram/status` | Bot configurado? Conta vinculada? Preferências do resumo |
+| POST   | `/api/telegram/pairing-code` | Código de uso único (10 min) e link `t.me/<bot>?start=<código>` |
+| PUT    | `/api/telegram/settings` | `{notifyDaily, dailyHour}` |
+| DELETE | `/api/telegram/link` | Desvincula o chat |
+
+### Bot do Telegram
+
+1. Crie um bot no @BotFather e coloque o token em `TELEGRAM_BOT_TOKEN` no `.env` (nunca no repositório).
+2. Reinicie o backend: ele usa long polling (`getUpdates`), sem URL pública nem webhook.
+3. No Web App, Configurações › Telegram › Gerar código, e envie `/start CÓDIGO` ao bot (ou use o link).
+
+Comandos: `/hoje`, `/tarefas` (botões para concluir), `/nova <texto>`, `/semana`, `/notificacoes [hora]`,
+`/novaconversa`, `/sair`. Texto livre vai para o assistente (se a IA estiver ativa); propostas chegam com
+botões Confirmar/Recusar. Só chats privados; grupos são recusados. O resumo diário sai na hora escolhida, no
+fuso da conta.
+
 O painel (`/api/dashboard`) também recebe alertas de finanças (contas vencidas/próximas, limite estourado),
 estudos (provas em 3 dias, revisões) e decisões a revisar. Saúde não gera alertas, de propósito.
 
@@ -223,4 +243,6 @@ docker compose exec -T postgres pg_restore -U assistente -d assistente_cg --clea
 - Limite de tentativas de login; resposta idêntica para e-mail inexistente e senha errada.
 - Segredos só em variáveis de ambiente; nada de tokens no frontend ou no repositório.
 - Logs sem senhas, tokens ou corpos de requisição (inclusive erros do provedor de IA).
+- Telegram: token só no servidor; código de pareamento guardado só como hash, uso único, expira em 10 min;
+  5 tentativas erradas por chat por hora; mensagens não são logadas.
 - IA: chave só no servidor, ferramentas internas sem SQL, ações sensíveis só com confirmação, limite de mensagens por hora.

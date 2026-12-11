@@ -72,6 +72,12 @@ app:
     history-messages: 20
     timeout: PT3M
     max-messages-per-hour: ${ASSISTANT_MAX_MESSAGES_PER_HOUR:30}
+  telegram:
+    # Vazio = integração desativada. Token do @BotFather; nunca no repositório nem no frontend.
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    api-base: https://api.telegram.org
+    poll-timeout: PT25S
+    pairing-ttl: PT10M
 
 logging:
   level:

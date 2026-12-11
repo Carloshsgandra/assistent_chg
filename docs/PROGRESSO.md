@@ -145,6 +145,39 @@
 - O limite de mensagens por hora fica em memória (instância única).
 - Entre mensagens só o texto visível volta ao modelo; o raciocínio interno de turnos anteriores não é reenviado.
 
-## Fase 5 — Telegram (próxima)
+## Fase 5 — Telegram ✅ (2026-12-11)
 
-Bot com pareamento seguro, comandos, conversa com o assistente e notificações, sobre os mesmos dados.
+### Implementado
+
+- Bot por long polling (`getUpdates` numa thread própria, com backoff), ativado só com `TELEGRAM_BOT_TOKEN`.
+- Pareamento: código de 10 caracteres sem caracteres ambíguos, uso único, 10 minutos, guardado só como SHA-256;
+  link direto `t.me/<bot>?start=<código>`; limite de 5 tentativas erradas por chat por hora; só chat privado;
+  uma conta ↔ um chat.
+- Comandos: `/hoje`, `/tarefas` (concluir por botão), `/nova`, `/semana`, `/notificacoes`, `/novaconversa`, `/sair`
+  (com confirmação por botão).
+- Conversa: texto livre vai ao mesmo `AssistantService` do Web App (mesma conversa visível no app); propostas
+  chegam com botões Confirmar/Recusar e só executam no clique.
+- Notificação: resumo do dia no horário escolhido (fuso da conta), uma vez por dia, com tolerância de 3 h.
+- Sincronização: não há cópia de dados; bot e Web App usam os mesmos serviços e o mesmo banco.
+- Tela em Configurações › Telegram (estado desativado, código, preferências, desvincular). Exportação inclui o vínculo.
+
+### Testes
+
+- Backend: 85 testes (10 novos): pareamento (código errado, uso único, grupo recusado, conta já vinculada),
+  bloqueio por tentativas, comandos com dados reais, tarefa de outra conta (404), botão de chat não vinculado,
+  conversa com IA e confirmação por botão, continuidade/troca de conversa, preferências, resumo diário (uma vez
+  por dia), desvínculo, exportação, modo desativado; cliente HTTP contra servidor local que imita a Bot API
+  (formato das chamadas e erros sem o token).
+- Frontend: 29 testes. Navegador: estado "não configurado" em Configurações.
+
+### Limitações conhecidas
+
+- Não houve teste com um bot real (sem token no ambiente). O formato das chamadas foi verificado contra um
+  servidor local.
+- Atualizações são tratadas uma por vez: uma pergunta ao assistente segura os comandos seguintes até responder.
+- O limite de tentativas de pareamento fica em memória (instância única).
+- A tela de chat vinculado só foi verificada por testes, não no navegador.
+
+## Fase 6 — Evolução (próxima)
+
+Importação CSV, relatórios avançados, análise de padrões, melhorias de UX. Google Calendar depende de credenciais OAuth.

@@ -10,16 +10,16 @@ import java.util.Map;
  * Provedor roteirizado para testes: cada next() devolve a próxima resposta da fila e registra o que a
  * aplicação enviou (system, histórico, resultados de ferramentas). Não acessa rede.
  */
-class FakeAiProvider implements AiProvider {
+public class FakeAiProvider implements AiProvider {
 
 	final Deque<Reply> script = new ArrayDeque<>();
 	final List<String> systems = new ArrayList<>();
-	final List<List<Turn>> histories = new ArrayList<>();
+	public final List<List<Turn>> histories = new ArrayList<>();
 	final List<List<ToolSpec>> toolSets = new ArrayList<>();
 	final List<List<ToolResult>> toolResults = new ArrayList<>();
 	RuntimeException failure;
 
-	void reset() {
+	public void reset() {
 		script.clear();
 		systems.clear();
 		histories.clear();
@@ -28,20 +28,20 @@ class FakeAiProvider implements AiProvider {
 		failure = null;
 	}
 
-	FakeAiProvider then(Reply reply) {
+	public FakeAiProvider then(Reply reply) {
 		script.add(reply);
 		return this;
 	}
 
-	static Reply text(String text) {
+	public static Reply text(String text) {
 		return new Reply(text, List.of(), Stop.END);
 	}
 
-	static Reply tools(ToolCall... calls) {
+	public static Reply tools(ToolCall... calls) {
 		return new Reply("", List.of(calls), Stop.TOOL_USE);
 	}
 
-	static ToolCall toolCall(String id, String name, Map<String, Object> input) {
+	public static ToolCall toolCall(String id, String name, Map<String, Object> input) {
 		return new ToolCall(id, name, input);
 	}
 

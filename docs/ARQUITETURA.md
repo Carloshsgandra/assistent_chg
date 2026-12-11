@@ -37,7 +37,7 @@ Pacote raiz `br.com.chg.assistente`. Cada domínio é um pacote de topo; o códi
 | `journal`, `decisions` | Diário pessoal; registro e revisão de decisões | 3 |
 | `reviews` | Revisão semanal/mensal determinística (somente leitura) | 4 |
 | `assistant` | IA com provedor substituível (`AiProvider`), ferramentas internas, ações confirmadas, memória | 4 |
-| `telegram`, `notifications` | Bot, pareamento, notificações | 5 |
+| `telegram` | Bot (long polling), pareamento, comandos, resumo diário; usa os serviços dos outros módulos | 5 |
 
 ### Regras de dependência
 
@@ -123,6 +123,9 @@ src/app/
 | Anthropic via SDK oficial, laço de ferramentas manual | Permite bloquear escrita até a confirmação humana; provedor isolado atrás de `AiProvider` | Sim |
 | Só texto visível persistido | Evita guardar blocos internos do provedor; reenvio sem raciocínio antigo é aceito pela API | Sim |
 | Requisição síncrona, sem streaming | Simplicidade; timeout de 3 min | Sim (trocar por SSE) |
+| Telegram por long polling | Não exige domínio público, TLS nem segredo de webhook; uma instância | Sim (webhook com `secret_token`) |
+| Código de pareamento curto + hash | Fácil de digitar; uso único, 10 min e limite de tentativas compensam o tamanho | Sim |
+| Mensagens do Telegram em texto puro | Evita escapar Markdown/HTML de dados do usuário | Sim |
 | Valor previsto e pago em colunas separadas | O escopo exige distinguir registrado, previsto e pago; `paid_amount`/`paid_date` são nulos juntos (CHECK) | Sim |
 | Juros de dívida não automáticos | Sem extrato bancário, lançar juros estimados criaria dado inventado | Sim |
 | Saúde sem alertas nem sequências | O escopo pede evitar cobrança excessiva | Sim |
