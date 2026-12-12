@@ -204,3 +204,8 @@
 .skeleton + .skeleton {
   margin-top: var(--space-3);
 }
+
+.events li[data-color] {
+  box-shadow: inset 3px 0 0 var(--ev);
+  padding-left: var(--space-2);
+}

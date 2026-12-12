@@ -122,6 +122,74 @@ export class HealthApi {
   deleteSleep(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/sleep/${id}`);
   }
+  body(): Observable<BodyMeasurement[]> {
+    return this.http.get<BodyMeasurement[]>(`${this.base}/body`);
+  }
+  saveBody(input: Omit<BodyMeasurement, 'id'>): Observable<BodyMeasurement> {
+    return this.http.put<BodyMeasurement>(`${this.base}/body`, input);
+  }
+  deleteBody(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/body/${id}`);
+  }
+}
+
+// ---------- Acompanhamento físico ----------
+export interface BodyMeasurement {
+  id: string;
+  date: string;
+  weight?: number | null;
+  bodyFat?: number | null;
+  waist?: number | null;
+  hip?: number | null;
+  chest?: number | null;
+  arm?: number | null;
+  thigh?: number | null;
+  notes?: string | null;
+}
+export type BodyKey = 'weight' | 'bodyFat' | 'waist' | 'hip' | 'chest' | 'arm' | 'thigh';
+export const BODY_FIELDS: { key: BodyKey; label: string; unit: string; min: number; max: number }[] = [
+  { key: 'weight', label: 'Peso', unit: 'kg', min: 20, max: 400 },
+  { key: 'bodyFat', label: 'Gordura', unit: '%', min: 1, max: 70 },
+  { key: 'waist', label: 'Cintura', unit: 'cm', min: 30, max: 250 },
+  { key: 'hip', label: 'Quadril', unit: 'cm', min: 30, max: 250 },
+  { key: 'chest', label: 'Peito', unit: 'cm', min: 30, max: 250 },
+  { key: 'arm', label: 'Braço', unit: 'cm', min: 10, max: 100 },
+  { key: 'thigh', label: 'Coxa', unit: 'cm', min: 20, max: 150 },
+];
+
+// ---------- Foco (pomodoro) ----------
+export interface FocusSession {
+  id: string;
+  date: string;
+  minutes: number;
+  label?: string | null;
+  taskId?: string | null;
+  taskTitle?: string | null;
+  subjectId?: string | null;
+  subjectName?: string | null;
+  createdAt: string;
+}
+export interface FocusSummary {
+  today: { sessions: number; minutes: number };
+  week: { sessions: number; minutes: number };
+  days: { date: string; sessions: number; minutes: number }[];
+  recent: FocusSession[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class FocusApi {
+  private readonly http = inject(HttpClient);
+
+  summary(): Observable<FocusSummary> {
+    return this.http.get<FocusSummary>('/api/focus/summary');
+  }
+  record(input: { minutes: number; label?: string | null; taskId?: string | null; subjectId?: string | null }):
+    Observable<FocusSession> {
+    return this.http.post<FocusSession>('/api/focus/sessions', input);
+  }
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/focus/sessions/${id}`);
+  }
 }
 
 @Injectable({ providedIn: 'root' })

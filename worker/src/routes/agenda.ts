@@ -16,19 +16,24 @@ type App = Hono<{ Bindings: Env; Variables: { userId: string } }>;
 
 export const MAX_EVENT_RANGE_DAYS = 62;
 const KINDS = ['FIXED', 'FLEXIBLE', 'TIME_BLOCK'] as const;
+/** Paleta de cores dos compromissos (o frontend define o tom de cada chave nos temas claro e escuro). */
+export const EVENT_COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'BLUE', 'INDIGO', 'PURPLE', 'PINK', 'GRAY'] as const;
+const MAX_TRAVEL_MINUTES = 600;
 
 // ---------- Compromissos ----------
 
 interface EventRow {
   id: string; user_id: string; title: string; notes: string | null; location: string | null; category: string;
   kind: string; start_date: string; start_time: string | null; end_time: string | null; repeat_days: number;
-  repeat_until: string | null; task_id: string | null;
+  repeat_until: string | null; task_id: string | null; color: string | null; travel_before: number;
+  travel_after: number;
 }
 type Ev = EventRow & { skipped: Set<string> };
 
 export interface Occurrence {
   eventId: string; date: string; title: string; location: string | null; category: string; kind: string;
   startTime: string | null; endTime: string | null; allDay: boolean; recurring: boolean; taskId: string | null;
+  color: string | null; travelBefore: number; travelAfter: number;
 }
 
 function occursOn(e: Ev, day: string): boolean {
@@ -41,14 +46,18 @@ function occursOn(e: Ev, day: string): boolean {
 const eventResponse = (e: Ev) => ({
   id: e.id, title: e.title, notes: e.notes, location: e.location, category: e.category, kind: e.kind,
   date: e.start_date, startTime: e.start_time, endTime: e.end_time, repeatDays: fromMask(e.repeat_days),
-  repeatUntil: e.repeat_until, taskId: e.task_id, skippedDates: [...e.skipped].sort(),
+  repeatUntil: e.repeat_until, taskId: e.task_id, color: e.color, travelBefore: e.travel_before,
+  travelAfter: e.travel_after, skippedDates: [...e.skipped].sort(),
 });
 
 const occurrence = (e: Ev, day: string): Occurrence => ({
   eventId: e.id, date: day, title: e.title, location: e.location, category: e.category, kind: e.kind,
   startTime: e.start_time, endTime: e.end_time, allDay: e.start_time === null, recurring: e.repeat_days !== 0,
-  taskId: e.task_id,
+  taskId: e.task_id, color: e.color, travelBefore: e.travel_before, travelAfter: e.travel_after,
 });
+
+/** Deslocamento de ida e volta do compromisso, em minutos. */
+export const travelMinutes = (o: Occurrence) => o.travelBefore + o.travelAfter;
 
 export const durationMinutes = (o: Occurrence) =>
   (o.allDay || !o.startTime || !o.endTime ? 0 : minutesOf(o.endTime) - minutesOf(o.startTime));
@@ -97,6 +106,11 @@ async function readEvent(db: D1Database, userId: string, raw: unknown) {
   const repeatDays = readWeekdays(v, 'repeatDays') ?? [];
   const repeatUntil = v.date('repeatUntil');
   const taskId = v.uuid('taskId');
+  const color = v.oneOf('color', EVENT_COLORS);
+  const travelBefore = v.int('travelBefore', { min: 0, max: MAX_TRAVEL_MINUTES,
+    msg: `Deslocamento de 0 a ${MAX_TRAVEL_MINUTES} minutos.` }) ?? 0;
+  const travelAfter = v.int('travelAfter', { min: 0, max: MAX_TRAVEL_MINUTES,
+    msg: `Deslocamento de 0 a ${MAX_TRAVEL_MINUTES} minutos.` }) ?? 0;
   v.done();
   if ((startTime === null) !== (endTime === null)) {
     throw ApiError.badRequest('INVALID_TIME', 'Informe início e fim, ou nenhum (dia inteiro).');
@@ -117,7 +131,8 @@ async function readEvent(db: D1Database, userId: string, raw: unknown) {
   }
   const mask = toMask(repeatDays);
   return { title: title!.trim(), notes: opt(notes), location: opt(location), category: category!, kind: kind!,
-    date: date!, startTime, endTime, mask, repeatUntil: mask === 0 ? null : repeatUntil, taskId };
+    date: date!, startTime, endTime, mask, repeatUntil: mask === 0 ? null : repeatUntil, taskId, color, travelBefore,
+    travelAfter };
 }
 
 // ---------- Hábitos ----------
@@ -216,9 +231,10 @@ export function registerAgendaRoutes(app: App) {
     const now = nowIso();
     await db(c).prepare(
       `INSERT INTO events (id, user_id, title, notes, location, category, kind, start_date, start_time, end_time,
-         repeat_days, repeat_until, task_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         repeat_days, repeat_until, task_id, color, travel_before, travel_after, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     ).bind(id, uid(c), e.title, e.notes, e.location, e.category, e.kind, e.date, e.startTime, e.endTime, e.mask,
-      e.repeatUntil, e.taskId, now, now).run();
+      e.repeatUntil, e.taskId, e.color, e.travelBefore, e.travelAfter, now, now).run();
     return json(eventResponse(await requireEvent(db(c), uid(c), id)), 201);
   });
 
@@ -228,9 +244,10 @@ export function registerAgendaRoutes(app: App) {
     await requireEvent(db(c), uid(c), id);
     await db(c).prepare(
       `UPDATE events SET title = ?, notes = ?, location = ?, category = ?, kind = ?, start_date = ?, start_time = ?,
-         end_time = ?, repeat_days = ?, repeat_until = ?, task_id = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+         end_time = ?, repeat_days = ?, repeat_until = ?, task_id = ?, color = ?, travel_before = ?, travel_after = ?,
+         updated_at = ? WHERE id = ? AND user_id = ?`,
     ).bind(e.title, e.notes, e.location, e.category, e.kind, e.date, e.startTime, e.endTime, e.mask, e.repeatUntil,
-      e.taskId, nowIso(), id, uid(c)).run();
+      e.taskId, e.color, e.travelBefore, e.travelAfter, nowIso(), id, uid(c)).run();
     return json(eventResponse(await requireEvent(db(c), uid(c), id)));
   });
 

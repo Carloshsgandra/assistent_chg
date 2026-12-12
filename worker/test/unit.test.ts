@@ -4,6 +4,7 @@ import { toCents } from '../src/lib/money';
 import { addMonths, canonicalTimezone, isValidDate, sameDayIn, todayIn } from '../src/lib/dates';
 import { hashPassword, verifyPassword } from '../src/lib/crypto';
 import { payoff } from '../src/routes/finance';
+import { markdownToTelegramHtml, toBase64 } from '../src/routes/telegram';
 
 describe('dinheiro', () => {
   it('converte reais para centavos sem erro de ponto flutuante', () => {
@@ -140,5 +141,18 @@ describe('telegram: mensagens longas', () => {
     expect(splitLong(text).map((p) => p.length)).toEqual([3000, 3000]);
     expect(splitLong('x'.repeat(9000)).map((p) => p.length)).toEqual([4000, 4000, 1000]);
     expect(splitLong('  ')).toEqual(['(sem resposta)']);
+  });
+});
+
+describe('telegram: formatação das respostas da IA', () => {
+  it('converte o Markdown simples em HTML do Telegram e escapa o resto', () => {
+    expect(markdownToTelegramHtml('## Plano\n**Foco** em *uma* coisa: `a<b`\n* item 1\n- item 2'))
+      .toBe('<b>Plano</b>\n<b>Foco</b> em <i>uma</i> coisa: <code>a&lt;b</code>\n• item 1\n• item 2');
+    expect(markdownToTelegramHtml('```\nx < 1 && **y**\n```')).toBe('<pre>x &lt; 1 &amp;&amp; **y**</pre>');
+    expect(markdownToTelegramHtml('2 * 3 * 4 = 24')).toBe('2 * 3 * 4 = 24');
+  });
+  it('codifica bytes em base64 em blocos', () => {
+    const big = new Uint8Array(100_000).map((_, i) => i % 256);
+    expect(toBase64(big)).toBe(Buffer.from(big).toString('base64'));
   });
 });

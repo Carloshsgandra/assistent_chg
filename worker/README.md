@@ -27,6 +27,8 @@ sem nenhuma mudança.
 | Agenda (compromissos recorrentes), hábitos, diário, decisões, saúde (treino e sono) | ✅ fase 4 |
 | Estudos (disciplinas, sessões com revisão espaçada, provas, materiais) e carreira | ✅ fase 4 |
 | Revisão semanal/mensal e relatórios (tendências, finanças, padrões) | ✅ fase 4 |
+| Cores e tempo de deslocamento nos compromissos, Pomodoro (foco), acompanhamento físico | ✅ fase 5 |
+| IA gratuita pela Groq, imagens no assistente (web e Telegram), respostas formatadas no Telegram | ✅ fase 5 |
 | Imagens dos objetivos | ❌ depois |
 
 ## Diferenças em relação à versão Java
@@ -41,14 +43,20 @@ sem nenhuma mudança.
   ignorados. O resumo diário roda num cron a cada 15 minutos e respeita o horário e o fuso de cada usuário.
 - **/semana no Telegram:** mostra tarefas concluídas (com a semana anterior), quanto foi pago e quanto foi
   recebido. Estudos, treinos e hábitos ainda não aparecem nele.
-- **Assistente com IA:** usa o SDK oficial da Anthropic, com `claude-opus-5-5`, esforço `medium` e fallback do
-  servidor ligado (`fallbacks: "default"`): se um filtro de segurança recusar, a própria API tenta um modelo
-  alternativo. O modelo lê painel, tarefas, agenda, objetivos, finanças e memórias; estudos, carreira, saúde, diário e
-  decisões ainda não têm ferramenta. Ele
+- **Assistente com IA:** dois provedores. Com `GROQ_API_KEY` definida, usa a Groq (plano gratuito, API compatível
+  com a da OpenAI), com `llama-3.3-70b-versatile` para texto e `meta-llama/llama-4-scout-17b-16e-instruct` quando há
+  imagem (troque por `GROQ_MODEL` e `GROQ_VISION_MODEL`). Sem ela, usa o SDK oficial da Anthropic com
+  `claude-opus-5-5`, esforço `medium` e fallback do servidor (`fallbacks: "default"`). A Groq vence quando as duas
+  estão definidas. O limite gratuito da Groq estourado vira um aviso de "tente em instantes", não um erro genérico.
+  O modelo lê painel, tarefas, agenda (com deslocamentos), objetivos, finanças, saúde (treino, sono, medidas e foco)
+  e memórias; estudos, carreira, diário e decisões ainda não têm ferramenta. Imagens anexadas vão só para o
+  provedor: o histórico guarda o texto e a marcação `[imagem enviada]`, nunca a imagem. Ele
   nunca acessa o banco nem escreve SQL. Criar ou planejar tarefas e guardar memórias vira uma proposta, e nada
   acontece sem você confirmar. O limite padrão é de 30 mensagens por hora por conta, guardado no D1.
-- **Texto livre no Telegram:** vai para o assistente quando `ANTHROPIC_API_KEY` está definida. Senão, o bot
-  responde com a lista de comandos.
+- **Texto livre e fotos no Telegram:** vão para o assistente quando há um provedor de IA configurado. Fotos (ou
+  imagens enviadas como arquivo) com legenda opcional são baixadas pelo Worker, conferidas no tamanho e repassadas
+  ao modelo de visão. A resposta é convertida de Markdown para o HTML do Telegram (negrito, itálico, código, listas),
+  com reenvio em texto puro se o Telegram recusar a formatação. Áudio, vídeo e figurinhas recebem um aviso.
 
 ## Rodar localmente
 
@@ -69,8 +77,9 @@ npm test
 ```
 
 Os testes de API sobem um `wrangler dev` próprio, na porta 8799, com um banco D1 vazio e temporário, uma API do
-Telegram falsa na porta 8798 e uma API da Anthropic falsa na porta 8797. Os testes nunca chamam a Anthropic de
-verdade. Eles cobrem:
+Telegram falsa na porta 8798 e uma API da Anthropic falsa na porta 8797. Um segundo `wrangler dev`, na porta 8795,
+roda configurado com uma API da Groq falsa na porta 8796. Os testes nunca chamam a Anthropic nem a Groq de verdade.
+Eles cobrem:
 
 - Login, rotação de sessão e detecção de reuso de token.
 - Bloqueio por tentativas de login.
@@ -81,7 +90,11 @@ verdade. Eles cobrem:
 - Assistente: formato do pedido (modelo, esforço, fallback, ferramentas), laço de ferramentas que devolve a resposta
   sem alteração, recusa, corte, limite de rodadas e por hora, erro do provedor, propostas que só valem depois de
   confirmadas e o assistente pelo Telegram.
-- Testes de unidade de dinheiro, datas, CSV, simulação de dívida e hash de senha.
+- Groq: formato do pedido, laço de ferramentas em chat completions, argumento malformado, imagem no modelo de
+  visão, limite 429 e foto pelo Telegram com resposta em HTML.
+- Cores e deslocamento dos compromissos na carga do dia, ciclos de foco e medidas corporais.
+- Testes de unidade de dinheiro, datas, CSV, simulação de dívida, hash de senha e conversão Markdown → HTML do
+  Telegram.
 
 ## Publicar (conta gratuita da Cloudflare)
 
@@ -114,8 +127,12 @@ verdade. Eles cobrem:
    TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... node scripts/telegram-webhook.mjs https://assistente-cg.<sua-conta>.workers.dev
    ```
    No app, abra Configurações › Telegram, gere o código e envie `/start CÓDIGO` para o bot.
-8. (Opcional) Ligue o assistente com IA. Gere a chave em https://platform.claude.com e cole só no prompt do comando.
-   Cada mensagem ao assistente gera custo na sua conta da Anthropic:
+8. (Opcional) Ligue o assistente com IA. Opção gratuita: crie a chave em https://console.groq.com (sem cartão) e
+   cole só no prompt do comando. O plano gratuito tem limite de pedidos por minuto e por dia:
+   ```bash
+   npx wrangler secret put GROQ_API_KEY
+   ```
+   Opção paga: gere a chave em https://platform.claude.com. Cada mensagem gera custo na sua conta da Anthropic:
    ```bash
    npx wrangler secret put ANTHROPIC_API_KEY
    ```

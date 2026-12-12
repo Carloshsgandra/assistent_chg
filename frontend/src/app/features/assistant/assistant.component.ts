@@ -62,7 +62,7 @@ const SUGGESTIONS = [
           @if (!status()!.configured) {
             <div class="empty">
               <strong>Assistente desativado neste servidor.</strong>
-              <p>Para ativar, defina a variável de ambiente <code>ANTHROPIC_API_KEY</code> no backend e reinicie. A chave nunca vai para o navegador nem para o repositório. O restante do sistema funciona sem ela.</p>
+              <p>Para ativar, defina no backend o segredo <code>GROQ_API_KEY</code> (gratuito, em console.groq.com) ou <code>ANTHROPIC_API_KEY</code>. A chave nunca vai para o navegador nem para o repositório. O restante do sistema funciona sem ela.</p>
             </div>
           } @else {
             <div class="chat-layout">
@@ -91,6 +91,7 @@ const SUGGESTIONS = [
                   }
                   @for (m of messages(); track m.id) {
                     <article class="msg" [class.user]="m.role === 'USER'">
+                      @if (localImages()[m.id]; as src) { <img class="attached" [src]="src" alt="Imagem enviada" /> }
                       <p class="text">{{ m.content }}</p>
                       @if (m.toolsUsed.length) { <p class="tools">Consultou: {{ toolNames(m.toolsUsed) }}</p> }
                     </article>
@@ -115,11 +116,25 @@ const SUGGESTIONS = [
                 }
 
                 @if (chatError()) { <p class="form-alert" role="alert">{{ chatError() }}</p> }
+                @if (image(); as img) {
+                  <div class="preview">
+                    <img [src]="img" alt="Imagem anexada" />
+                    <span class="small muted grow">Imagem anexada</span>
+                    <button type="button" class="btn ghost sm" (click)="image.set(null)">Remover</button>
+                  </div>
+                }
                 <form class="composer" [formGroup]="chatForm" (ngSubmit)="send()" novalidate>
+                  @if (status()!.images) {
+                    <input #picker type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" id="as-img"
+                      (change)="onPick($event)" />
+                    <label for="as-img" class="btn ghost attach" title="Anexar imagem" aria-label="Anexar imagem">
+                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.5 8.5a6 6 0 01-8.5-8.5l9-9a4 4 0 015.7 5.7l-9 9a2 2 0 01-2.8-2.8l8.5-8.5"/></svg>
+                    </label>
+                  }
                   <label for="as-msg" class="sr-only">Mensagem</label>
                   <textarea id="as-msg" formControlName="message" maxlength="4000" rows="2"
                     placeholder="Pergunte sobre sua agenda, tarefas, finanças, estudos…" (keydown.enter)="onEnter($event)"></textarea>
-                  <button type="submit" class="btn primary" [disabled]="sending() || chatForm.invalid">Enviar</button>
+                  <button type="submit" class="btn primary" [disabled]="sending() || (chatForm.invalid && !image())">Enviar</button>
                 </form>
                 <p class="small muted notice">Os dados que o assistente consultar para responder são enviados ao provedor de IA ({{ status()!.provider }}). Limite: {{ status()!.maxMessagesPerHour }} mensagens por hora.</p>
               </section>
@@ -203,7 +218,10 @@ const SUGGESTIONS = [
     .action-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: 6px 0;
       .grow { flex: 1; min-width: 200px; } .meta { color: var(--text-3); font-size: 12.5px; } }
     .rows.panel { padding: var(--space-3) var(--space-4); }
-    .composer { display: flex; gap: var(--space-2); align-items: flex-end; textarea { flex: 1; resize: vertical; min-height: 44px; } }
+    .composer { display: flex; gap: var(--space-2); align-items: flex-end; textarea { flex: 1; min-width: 0; resize: vertical; min-height: 44px; } }
+    .attach { padding-inline: 10px; cursor: pointer; }
+    .preview { display: flex; align-items: center; gap: var(--space-2); img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; } }
+    .attached { display: block; max-width: min(260px, 100%); max-height: 220px; border-radius: 8px; margin-bottom: 6px; }
     .notice { margin: 0; }
     .mem { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
     .mem-form { display: flex; gap: var(--space-2); flex-wrap: wrap; input { flex: 1; min-width: 220px; } select { width: auto; } }
@@ -243,6 +261,10 @@ export class AssistantComponent {
   protected readonly editingMemory = signal<AssistantMemory | null>(null);
 
   protected readonly chatForm = this.fb.group({ message: ['', [Validators.required, Validators.maxLength(4000)]] });
+  /** Imagem anexada à próxima mensagem (data URL já reduzida). */
+  protected readonly image = signal<string | null>(null);
+  /** Miniaturas das imagens enviadas nesta sessão do navegador (o servidor guarda só a marcação). */
+  protected readonly localImages = signal<Record<string, string>>({});
   protected readonly memForm = this.fb.group({
     category: ['PREFERENCE' as MemoryCategory],
     content: ['', [Validators.required, Validators.maxLength(500)]],
@@ -254,7 +276,7 @@ export class AssistantComponent {
         this.status.set(s);
         if (s.configured) this.loadConversations();
       },
-      error: (e) => this.status.set({ configured: false, provider: 'Anthropic', maxMessagesPerHour: 0, model: toApiError(e).message }),
+      error: (e) => this.status.set({ configured: false, provider: null, maxMessagesPerHour: 0, model: toApiError(e).message }),
     });
     this.loadActions();
     this.loadMemories();
@@ -341,16 +363,41 @@ export class AssistantComponent {
     }
   }
 
+  protected async onPick(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+      this.chatError.set('Use uma imagem JPG, PNG, WebP ou GIF.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      this.chatError.set('Imagem grande demais (máximo de 20 MB antes de reduzir).');
+      return;
+    }
+    try {
+      this.image.set(await shrinkImage(file));
+      this.chatError.set(null);
+    } catch {
+      this.chatError.set('Não consegui ler esta imagem.');
+    }
+  }
+
   protected send(): void {
     const text = this.chatForm.controls.message.value.trim();
-    if (!text || this.sending()) return;
+    const image = this.image();
+    if ((!text && !image) || this.sending()) return;
     this.sending.set(true);
     this.chatError.set(null);
-    const optimistic: ChatMessage = { id: 'tmp-' + Date.now(), role: 'USER', content: text, toolsUsed: [], createdAt: new Date().toISOString() };
+    const optimistic: ChatMessage = { id: 'tmp-' + Date.now(), role: 'USER', content: text || (image ? '[imagem]' : ''),
+      toolsUsed: [], createdAt: new Date().toISOString() };
     this.messages.update((m) => [...m, optimistic]);
+    if (image) this.localImages.update((l) => ({ ...l, [optimistic.id]: image }));
     this.chatForm.reset({ message: '' });
+    this.image.set(null);
     this.scrollDown();
-    this.api.chat(text, this.conversationId()).subscribe({
+    this.api.chat(text, this.conversationId(), image).subscribe({
       next: (r) => {
         const isNew = this.conversationId() !== r.conversationId;
         this.conversationId.set(r.conversationId);
@@ -368,6 +415,7 @@ export class AssistantComponent {
       error: (e) => {
         this.messages.update((m) => m.filter((x) => x.id !== optimistic.id));
         this.chatForm.controls.message.setValue(text);
+        this.image.set(image);
         this.chatError.set(toApiError(e).message);
         this.sending.set(false);
       },
@@ -457,4 +505,25 @@ export class AssistantComponent {
       if (el) el.scrollTop = el.scrollHeight;
     });
   }
+}
+
+/**
+ * Reduz a imagem no navegador antes de enviar (lado maior até 1600 px, JPEG 0,85): fica bem abaixo do limite do
+ * servidor e do provedor de IA. GIF animado vira um quadro estático.
+ */
+async function shrinkImage(file: File, maxSide = 1600): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.85);
 }

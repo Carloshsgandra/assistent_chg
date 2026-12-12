@@ -17,6 +17,14 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   /** Só para testes: endereço alternativo da API da Anthropic. */
   ANTHROPIC_BASE_URL?: string;
+  /** Chave da API da Groq (segredo, plano gratuito). Quando definida, o assistente usa a Groq. */
+  GROQ_API_KEY?: string;
+  /** Só para testes: endereço alternativo da API da Groq. */
+  GROQ_BASE_URL?: string;
+  /** Modelo da Groq para texto e ferramentas. */
+  GROQ_MODEL?: string;
+  /** Modelo da Groq para mensagens com imagem. */
+  GROQ_VISION_MODEL?: string;
   ASSISTANT_MODEL?: string;
   ASSISTANT_EFFORT?: string;
   ASSISTANT_MAX_MESSAGES_PER_HOUR?: string;

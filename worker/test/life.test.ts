@@ -194,3 +194,63 @@ describe('revisão e relatórios', () => {
     expect(r.habits[0].name).toBe('Água');
   });
 });
+
+describe('cores, deslocamento, foco e medidas', () => {
+  it('compromisso guarda cor e deslocamento, e o painel soma o deslocamento na carga do dia', async () => {
+    const c = await newUser();
+    const e = await c.post('/api/events', { title: 'Consulta', category: 'HEALTH', kind: 'FIXED', date: T,
+      startTime: '14:00', endTime: '15:00', color: 'PURPLE', travelBefore: 30, travelAfter: 25 });
+    expect(e.status).toBe(201);
+    expect(e.body).toMatchObject({ color: 'PURPLE', travelBefore: 30, travelAfter: 25 });
+    const occ = (await c.get(`/api/events?from=${T}&to=${T}`)).body[0];
+    expect(occ).toMatchObject({ color: 'PURPLE', travelBefore: 30, travelAfter: 25 });
+    const dash = (await c.get('/api/dashboard')).body;
+    expect(dash.load).toMatchObject({ eventMinutes: 60, travelMinutes: 55, totalMinutes: 115 });
+    const bad = await c.post('/api/events', { title: 'x', category: 'WORK', kind: 'FIXED', date: T, color: 'NEON',
+      travelBefore: 601 });
+    expect(bad.body.errors).toEqual({ color: 'Valor inválido.', travelBefore: 'Deslocamento de 0 a 600 minutos.' });
+    // Sem cor e sem deslocamento: valores padrão.
+    const plain = await c.put(`/api/events/${e.body.id}`, { title: 'Consulta', category: 'HEALTH', kind: 'FIXED', date: T });
+    expect(plain.body).toMatchObject({ travelBefore: 0, travelAfter: 0 });
+    expect(plain.body.color).toBeUndefined(); // nulos saem da resposta
+  });
+
+  it('registra ciclos de foco ligados a tarefa e resume o dia e a semana', async () => {
+    const c = await newUser();
+    const t = (await c.post('/api/tasks', { title: 'Relatório' })).body;
+    const f = await c.post('/api/focus/sessions', { minutes: 25, taskId: t.id });
+    expect(f.status).toBe(201);
+    expect(f.body).toMatchObject({ date: T, minutes: 25, taskTitle: 'Relatório' });
+    await c.post('/api/focus/sessions', { minutes: 25, date: addDays(T, -2), label: 'Leitura' });
+    const s = (await c.get('/api/focus/summary')).body;
+    expect(s.today).toEqual({ sessions: 1, minutes: 25 });
+    expect(s.week).toEqual({ sessions: 2, minutes: 50 });
+    expect(s.days).toHaveLength(7);
+    expect((await c.post('/api/focus/sessions', { minutes: 25, date: addDays(T, 1) })).body.code).toBe('FUTURE_DATE');
+    expect((await c.post('/api/focus/sessions', { minutes: 0 })).body.errors.minutes).toBe('De 1 a 180 minutos.');
+    const other = await newUser();
+    expect((await other.post('/api/focus/sessions', { minutes: 25, taskId: t.id })).body.code).toBe('TASK_NOT_FOUND');
+    expect((await other.del(`/api/focus/sessions/${f.body.id}`)).status).toBe(404);
+    expect((await c.del(`/api/focus/sessions/${f.body.id}`)).status).toBe(204);
+  });
+
+  it('acompanhamento físico: uma medida por dia, substitui ao repetir a data e valida limites', async () => {
+    const c = await newUser();
+    const a = await c.put('/api/health/body', { date: addDays(T, -30), weight: 82.4, waist: 90 });
+    expect(a.status).toBe(200);
+    expect(a.body).toMatchObject({ weight: 82.4, waist: 90 });
+    expect(a.body.bodyFat).toBeUndefined();
+    await c.put('/api/health/body', { weight: 80.15, bodyFat: 18.5 });
+    const again = await c.put('/api/health/body', { weight: 80.1, bodyFat: 18.5, notes: 'manhã' });
+    const list = (await c.get('/api/health/body')).body;
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ id: again.body.id, date: T, weight: 80.1, notes: 'manhã' });
+    expect((await c.put('/api/health/body', {})).body.code).toBe('BODY_EMPTY');
+    expect((await c.put('/api/health/body', { weight: 10 })).body.errors.weight).toBe('Peso entre 20 e 400 kg.');
+    expect((await c.put('/api/health/body', { weight: 80, date: addDays(T, 1) })).body.code).toBe('FUTURE_DATE');
+    const exp = (await c.get('/api/users/me/export')).body;
+    expect(exp.health.body).toHaveLength(2);
+    expect(exp.focus).toEqual([]);
+    expect((await c.del(`/api/health/body/${list[1].id}`)).status).toBe(204);
+  });
+});

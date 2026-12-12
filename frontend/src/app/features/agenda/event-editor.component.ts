@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { toApiError } from '../../core/api/api-error';
 import { EventApi } from '../../core/data/api.services';
 import { AREAS, EVENT_KINDS, LifeArea } from '../../core/data/labels';
-import { CalendarEvent, EventInput, EventKind, Task } from '../../core/data/models';
+import { CalendarEvent, EventColor, EventInput, EventKind, Task } from '../../core/data/models';
 import { IsoDate, WEEKDAYS, Weekday, formatDay, hhmm } from '../../core/ui/dates';
 import { ToastService } from '../../core/ui/toast.service';
 import { DialogComponent } from '../../shared/dialog.component';
@@ -84,6 +84,28 @@ import { DialogComponent } from '../../shared/dialog.component';
               <label for="e-loc">Local</label>
               <input id="e-loc" formControlName="location" maxlength="200" />
             </div>
+            <div class="field">
+              <label for="e-tb">Deslocamento de ida (min)</label>
+              <input id="e-tb" type="number" inputmode="numeric" min="0" max="600" step="5" formControlName="travelBefore" />
+            </div>
+            <div class="field">
+              <label for="e-ta">Deslocamento de volta (min)</label>
+              <input id="e-ta" type="number" inputmode="numeric" min="0" max="600" step="5" formControlName="travelAfter" />
+            </div>
+            <div class="field full">
+              <span class="label-like" id="e-color-label">Cor</span>
+              <div class="swatches" role="radiogroup" aria-labelledby="e-color-label">
+                <label class="sw none" [class.on]="!form.controls.color.value" title="Cor da área">
+                  <input type="radio" formControlName="color" value="" /> <span>Padrão</span>
+                </label>
+                @for (c of colors; track c.value) {
+                  <label class="sw" [attr.data-color]="c.value" [class.on]="form.controls.color.value === c.value" [title]="c.label">
+                    <input type="radio" formControlName="color" [value]="c.value" [attr.aria-label]="c.label" />
+                  </label>
+                }
+              </div>
+              <span class="hint">O deslocamento entra na carga do dia e mostra a hora de sair.</span>
+            </div>
             <div class="field full">
               <label for="e-notes">Notas</label>
               <textarea id="e-notes" formControlName="notes" maxlength="5000"></textarea>
@@ -115,6 +137,15 @@ import { DialogComponent } from '../../shared/dialog.component';
     .inline { display: inline-flex; align-items: center; gap: 8px; height: 40px; font-size: 14px; color: var(--text); font-weight: 400; }
     .danger-text { color: var(--danger); }
     .del { display: flex; flex-wrap: wrap; gap: 4px; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .sw {
+      position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--ev); cursor: pointer; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+      input { position: absolute; opacity: 0; pointer-events: none; }
+      &.on { outline: 2px solid var(--text); outline-offset: 2px; }
+      &:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+      &.none { width: auto; padding: 0 10px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--text-2); }
+    }
   `,
 })
 export class EventEditorComponent {
@@ -133,6 +164,12 @@ export class EventEditorComponent {
   protected readonly areas = AREAS;
   protected readonly kinds = EVENT_KINDS;
   protected readonly weekdays = WEEKDAYS;
+  protected readonly colors: { value: EventColor; label: string }[] = [
+    { value: 'RED', label: 'Vermelho' }, { value: 'ORANGE', label: 'Laranja' }, { value: 'YELLOW', label: 'Amarelo' },
+    { value: 'GREEN', label: 'Verde' }, { value: 'TEAL', label: 'Verde-água' }, { value: 'BLUE', label: 'Azul' },
+    { value: 'INDIGO', label: 'Anil' }, { value: 'PURPLE', label: 'Roxo' }, { value: 'PINK', label: 'Rosa' },
+    { value: 'GRAY', label: 'Cinza' },
+  ];
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -151,6 +188,9 @@ export class EventEditorComponent {
     taskId: [''],
     location: [''],
     notes: [''],
+    color: [''],
+    travelBefore: [0, [Validators.min(0), Validators.max(600)]],
+    travelAfter: [0, [Validators.min(0), Validators.max(600)]],
   });
 
   constructor() {
@@ -162,7 +202,8 @@ export class EventEditorComponent {
         this.current.set(null);
         this.repeatDays.set([]);
         this.form.reset({ title: '', kind: 'FIXED', category: 'WORK', date: this.defaultDate(), allDay: false,
-          startTime: '09:00', endTime: '10:00', repeatUntil: '', taskId: '', location: '', notes: '' });
+          startTime: '09:00', endTime: '10:00', repeatUntil: '', taskId: '', location: '', notes: '', color: '',
+          travelBefore: 0, travelAfter: 0 });
         return;
       }
       this.loading.set(true);
@@ -174,6 +215,7 @@ export class EventEditorComponent {
             title: e.title, kind: e.kind, category: e.category, date: e.date, allDay: !e.startTime,
             startTime: hhmm(e.startTime) || '09:00', endTime: hhmm(e.endTime) || '10:00',
             repeatUntil: e.repeatUntil ?? '', taskId: e.taskId ?? '', location: e.location ?? '', notes: e.notes ?? '',
+            color: e.color ?? '', travelBefore: e.travelBefore ?? 0, travelAfter: e.travelAfter ?? 0,
           });
           this.loading.set(false);
         },
@@ -209,6 +251,7 @@ export class EventEditorComponent {
       this.error.set('O horário de fim deve ser depois do início.');
       return;
     }
+    const travel = (n: unknown) => Math.max(0, Math.min(600, Math.round(Number(n) || 0)));
     const input: EventInput = {
       title: v.title.trim(),
       kind: v.kind as EventKind,
@@ -221,6 +264,9 @@ export class EventEditorComponent {
       taskId: v.kind === 'TIME_BLOCK' && v.taskId ? v.taskId : null,
       location: v.location || null,
       notes: v.notes || null,
+      color: (v.color || null) as EventColor | null,
+      travelBefore: travel(v.travelBefore),
+      travelAfter: travel(v.travelAfter),
     };
     this.busy.set(true);
     this.error.set(null);

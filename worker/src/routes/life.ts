@@ -6,7 +6,7 @@ import { dateRange, fromHundredths, hundredths, mondayOf, opt, queryDate, userTo
 import { Validator } from '../lib/validation';
 import { requireAuth } from './auth';
 
-/** Diário, decisões e saúde (treino e sono), portados da versão Java. */
+/** Diário, decisões e saúde (treino, sono e medidas corporais). */
 
 type App = Hono<{ Bindings: Env; Variables: { userId: string } }>;
 
@@ -176,6 +176,45 @@ export async function healthOverview(db: D1Database, userId: string, today: stri
   return { settings: await healthSettings(db, userId), weekStart, workoutsThisWeek: current.workouts,
     minutesThisWeek: current.minutes, avgSleep7: avgSleep(last7), nightsLogged7: last7.length, weeks,
     recentWorkouts: ws.slice(0, 5).map(workoutResponse), recentSleep: ss.slice(0, 7).map(sleepResponse) };
+}
+
+// ---------- Acompanhamento físico (medidas corporais) ----------
+
+/** Campo, limites em centésimos e mensagem de erro. Pelo menos uma medida por registro. */
+const BODY_FIELDS = [
+  ['weight', 'weight', 2000, 40000, 'Peso entre 20 e 400 kg.'],
+  ['bodyFat', 'body_fat', 100, 7000, 'Gordura corporal entre 1% e 70%.'],
+  ['waist', 'waist', 3000, 25000, 'Cintura entre 30 e 250 cm.'],
+  ['hip', 'hip', 3000, 25000, 'Quadril entre 30 e 250 cm.'],
+  ['chest', 'chest', 3000, 25000, 'Peito entre 30 e 250 cm.'],
+  ['arm', 'arm', 1000, 10000, 'Braço entre 10 e 100 cm.'],
+  ['thigh', 'thigh', 2000, 15000, 'Coxa entre 20 e 150 cm.'],
+] as const;
+type BodyKey = (typeof BODY_FIELDS)[number][0];
+type BodyColumn = (typeof BODY_FIELDS)[number][1];
+type BodyRow = { id: string; day: string; notes: string | null } & Record<BodyColumn, number | null>;
+
+const bodyResponse = (b: BodyRow) => {
+  const out: Record<string, unknown> = { id: b.id, date: b.day };
+  for (const [key, col] of BODY_FIELDS) out[key] = fromHundredths(b[col]);
+  out.notes = b.notes;
+  return out as { id: string; date: string; notes: string | null } & Record<BodyKey, number | null>;
+};
+
+export const bodyBetween = async (db: D1Database, userId: string, from: string, to: string) => (await db.prepare(
+  'SELECT * FROM body_measurements WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day DESC',
+).bind(userId, from, to).all<BodyRow>()).results.map(bodyResponse);
+
+function readBody(raw: unknown) {
+  const v = Validator.of(raw);
+  const date = v.date('date');
+  const values = BODY_FIELDS.map(([key, , min, max, msg]) => hundredths(v, key, { msg, min, max, digitsMsg: msg }));
+  const notes = v.text('notes', { max: 1000, maxMsg: 'Máximo de 1000 caracteres.' });
+  v.done();
+  if (values.every((x) => x === null)) {
+    throw ApiError.badRequest('BODY_EMPTY', 'Informe pelo menos uma medida.');
+  }
+  return { date, values, notes: opt(notes) };
 }
 
 function readWorkout(raw: unknown) {
@@ -356,6 +395,32 @@ export function registerLifeRoutes(app: App) {
     return json(sleepResponse((await db(c).prepare('SELECT * FROM health_sleep WHERE user_id = ? AND day = ?')
       .bind(uid(c), day).first<SleepRow>())!));
   });
+  app.get('/api/health/body', async (c) => {
+    const t = await today(c);
+    const r = dateRange(queryDate(c, 'from') ?? addDays(t, -364), queryDate(c, 'to') ?? t, 3660);
+    return json(await bodyBetween(db(c), uid(c), r.from, r.to));
+  });
+  /** Um registro por data: medir de novo na mesma data substitui os valores. */
+  app.put('/api/health/body', async (c) => {
+    const b = readBody(await readJson(c));
+    const day = pastOrToday(b.date, await today(c), 'Registre só medidas já feitas.');
+    const now = nowIso();
+    const cols = BODY_FIELDS.map((f) => f[1]);
+    await db(c).prepare(
+      `INSERT INTO body_measurements (id, user_id, day, ${cols.join(', ')}, notes, created_at, updated_at)
+       VALUES (?,?,?,${cols.map(() => '?').join(',')},?,?,?)
+       ON CONFLICT (user_id, day) DO UPDATE SET ${cols.map((x) => `${x} = excluded.${x}`).join(', ')},
+         notes = excluded.notes, updated_at = excluded.updated_at`,
+    ).bind(newId(), uid(c), day, ...b.values, b.notes, now, now).run();
+    return json(bodyResponse((await db(c).prepare('SELECT * FROM body_measurements WHERE user_id = ? AND day = ?')
+      .bind(uid(c), day).first<BodyRow>())!));
+  });
+  app.delete('/api/health/body/:id', async (c) => {
+    const r = await db(c).prepare('DELETE FROM body_measurements WHERE id = ? AND user_id = ?').bind(pathId(c), uid(c)).run();
+    if (r.meta.changes !== 1) throw ApiError.notFound('BODY_NOT_FOUND', 'Medida não encontrada.');
+    return noContent();
+  });
+
   app.delete('/api/health/sleep/:id', async (c) => {
     const r = await db(c).prepare('DELETE FROM health_sleep WHERE id = ? AND user_id = ?').bind(pathId(c), uid(c)).run();
     if (r.meta.changes !== 1) throw ApiError.notFound('SLEEP_NOT_FOUND', 'Registro de sono não encontrado.');
@@ -374,6 +439,7 @@ export async function exportLife(db: D1Database, userId: string, today: string) 
       settings: await healthSettings(db, userId),
       workouts: (await all<WorkoutRow>('SELECT * FROM health_workouts WHERE user_id = ? ORDER BY day DESC')).map(workoutResponse),
       sleep: (await all<SleepRow>('SELECT * FROM health_sleep WHERE user_id = ? ORDER BY day DESC')).map(sleepResponse),
+      body: (await all<BodyRow>('SELECT * FROM body_measurements WHERE user_id = ? ORDER BY day DESC')).map(bodyResponse),
     },
   };
 }

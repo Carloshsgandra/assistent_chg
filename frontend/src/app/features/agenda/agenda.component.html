@@ -25,10 +25,14 @@
 }
 
 <ng-template #eventItem let-o>
-  <button type="button" class="ev" [attr.data-kind]="o.kind" (click)="edit(o)">
+  <button type="button" class="ev" [attr.data-kind]="o.kind" [attr.data-color]="o.color ?? null" (click)="edit(o)">
+    @if (o.travelBefore) {
+      <span class="travel">Ida {{ o.travelBefore }} min@if (leaveAt(o)) { · sair {{ leaveAt(o) }} }</span>
+    }
     <span class="time">{{ o.allDay ? 'Dia inteiro' : hhmm(o.startTime) + '–' + hhmm(o.endTime) }}</span>
     <span class="name">{{ o.title }}</span>
     <span class="sub">{{ areaLabel(o.category) }}@if (o.location) { · {{ o.location }} }@if (o.recurring) { · ↻ }</span>
+    @if (o.travelAfter) { <span class="travel">Volta {{ o.travelAfter }} min</span> }
   </button>
 </ng-template>
 
@@ -85,7 +89,7 @@
             (click)="openDay(d)" [attr.aria-label]="formatDay(d, 'long') + ': ' + list.length + ' compromissos'">
             <span class="num">{{ +d.slice(8) }}</span>
             @for (o of list.slice(0, 3); track o.eventId) {
-              <span class="pill" [attr.data-kind]="o.kind">{{ o.allDay ? '' : hhmm(o.startTime) + ' ' }}{{ o.title }}</span>
+              <span class="pill" [attr.data-kind]="o.kind" [attr.data-color]="o.color ?? null">{{ o.allDay ? '' : hhmm(o.startTime) + ' ' }}{{ o.title }}</span>
             }
             @if (list.length > 3) { <span class="more">+{{ list.length - 3 }}</span> }
           </button>

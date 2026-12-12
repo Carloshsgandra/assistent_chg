@@ -54,6 +54,16 @@
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--border);
   }
+  /* Cor escolhida pelo usuário vence a cor do tipo. */
+  &[data-color] {
+    border-left-color: var(--ev);
+    background: var(--ev-soft);
+  }
+  .travel {
+    font-size: 11px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
   .time {
     font-size: 11.5px;
     color: var(--text-2);
@@ -240,6 +250,10 @@
       text-overflow: ellipsis;
       &[data-kind='FLEXIBLE'] {
         background: var(--surface-2);
+      }
+      &[data-color] {
+        background: var(--ev-soft);
+        box-shadow: inset 2px 0 0 var(--ev);
       }
     }
     .more {

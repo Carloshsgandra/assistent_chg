@@ -51,7 +51,13 @@ export interface Occurrence {
   allDay: boolean;
   recurring: boolean;
   taskId?: string;
+  color?: EventColor;
+  travelBefore: number;
+  travelAfter: number;
 }
+
+/** Cores que o usuário pode dar a um compromisso (os tons ficam em styles.scss, nos temas claro e escuro). */
+export type EventColor = 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN' | 'TEAL' | 'BLUE' | 'INDIGO' | 'PURPLE' | 'PINK' | 'GRAY';
 
 export interface CalendarEvent {
   id: string;
@@ -66,6 +72,9 @@ export interface CalendarEvent {
   repeatDays: Weekday[];
   repeatUntil?: IsoDate;
   taskId?: string;
+  color?: EventColor;
+  travelBefore: number;
+  travelAfter: number;
   skippedDates: IsoDate[];
 }
 
@@ -81,6 +90,9 @@ export interface EventInput {
   repeatDays: Weekday[];
   repeatUntil?: IsoDate | null;
   taskId?: string | null;
+  color?: EventColor | null;
+  travelBefore?: number;
+  travelAfter?: number;
 }
 
 export interface HabitStats {
@@ -176,7 +188,7 @@ export interface Dashboard {
     deadline?: IsoDate;
     imageId?: string;
   }[];
-  load: { eventMinutes: number; taskMinutes: number; tasksWithoutEstimate: number };
+  load: { eventMinutes: number; travelMinutes: number; taskMinutes: number; tasksWithoutEstimate: number };
   week: { tasksCompleted: number; habitConsistency?: number; openTasks: number };
   alerts: { code: string; severity: 'INFO' | 'WARNING'; message: string; link: string }[];
 }

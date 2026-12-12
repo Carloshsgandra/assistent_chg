@@ -6,24 +6,27 @@ import { requireAuth } from './auth';
 import { summary } from './finance';
 import { listGoals } from './goals';
 import { completedSince, listTasks, prioritiesOf, userToday, type TaskResponse } from './tasks';
-import { durationMinutes, listHabits, occurrences } from './agenda';
+import { durationMinutes, listHabits, occurrences, travelMinutes } from './agenda';
 import { listDecisions } from './life';
 import { assessmentsOf, ASSESSMENT_SOON_DAYS, pendingReviews } from './studies';
 
 type App = Hono<{ Bindings: Env; Variables: { userId: string } }>;
 
-/** Acima disso o dia provavelmente não cabe: compromissos + tarefas sem contar deslocamento e descanso. */
+/** Acima disso o dia provavelmente não cabe: compromissos, deslocamentos registrados e tarefas, sem descanso. */
 export const OVERLOAD_MINUTES = 10 * 60;
 const LIST_LIMIT = 8;
 const DUE_SOON_DAYS = 3;
 
 export interface Alert { code: string; severity: 'INFO' | 'WARNING'; message: string; link: string }
-interface Load { eventMinutes: number; taskMinutes: number; tasksWithoutEstimate: number; totalMinutes: number }
+interface Load {
+  eventMinutes: number; travelMinutes: number; taskMinutes: number; tasksWithoutEstimate: number; totalMinutes: number;
+}
 
-export function load(eventMinutes: number, dayTasks: TaskResponse[]): Load {
+export function load(eventMinutes: number, dayTasks: TaskResponse[], travelMinutes = 0): Load {
   const taskMinutes = dayTasks.reduce((s, t) => s + (t.estimateMinutes ?? 0), 0);
   const tasksWithoutEstimate = dayTasks.filter((t) => t.estimateMinutes === null).length;
-  return { eventMinutes, taskMinutes, tasksWithoutEstimate, totalMinutes: eventMinutes + taskMinutes };
+  return { eventMinutes, travelMinutes, taskMinutes, tasksWithoutEstimate,
+    totalMinutes: eventMinutes + travelMinutes + taskMinutes };
 }
 
 function formatHours(minutes: number): string {
@@ -148,7 +151,8 @@ export async function dashboard(env: Env, userId: string) {
     : Math.round(consistencies.reduce((a, b) => a + b, 0) / consistencies.length);
   const priorityIds = new Set(priorities.map((p) => p.id));
   const others = todayTasks.filter((t) => !priorityIds.has(t.id));
-  const l = load(events.reduce((a, o) => a + durationMinutes(o), 0), [...priorities, ...others]);
+  const l = load(events.reduce((a, o) => a + durationMinutes(o), 0), [...priorities, ...others],
+    events.reduce((a, o) => a + travelMinutes(o), 0));
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const alerts = baseAlerts(today, overdue.length, open.length, priorities.length, l, goals);
   alerts.push(...await financeAlerts(c, today));

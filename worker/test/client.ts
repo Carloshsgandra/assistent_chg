@@ -11,13 +11,15 @@ export class Client {
   token: string | null = null;
   cookie: string | null = null;
 
+  constructor(readonly base = BASE) {}
+
   async call<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}):
     Promise<Res<T>> {
     const h: Record<string, string> = { ...headers };
     if (body !== undefined) h['Content-Type'] = 'application/json';
     if (this.token) h.Authorization = `Bearer ${this.token}`;
     if (this.cookie && path.startsWith('/api/auth')) h.Cookie = this.cookie;
-    const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await fetch(this.base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
     const setCookie = r.headers.get('set-cookie');
     if (setCookie) {
       const value = setCookie.split(';')[0];
@@ -45,8 +47,8 @@ let seq = 0;
 export const PASSWORD = 'senha-de-teste-123';
 
 /** Cria uma conta nova e devolve o cliente já autenticado. */
-export async function newUser(name = 'Teste'): Promise<Client & { email: string }> {
-  const c = new Client() as Client & { email: string };
+export async function newUser(name = 'Teste', base = BASE): Promise<Client & { email: string }> {
+  const c = new Client(base) as Client & { email: string };
   c.email = `u${Date.now()}-${seq++}@exemplo.test`;
   const r = await c.post('/api/auth/register', { name, email: c.email, password: PASSWORD,
     timezone: 'America/Sao_Paulo' });

@@ -94,12 +94,12 @@ describe('telegram: webhook', () => {
     expect(await messages()).toHaveLength(1);
   });
 
-  it('só responde em conversa privada e só entende texto', async () => {
+  it('só responde em conversa privada e avisa o que não entende', async () => {
     const { chat } = await linked();
     await say(chat, '/hoje', 'group');
-    await hook({ message: { chat: { id: chat, type: 'private' }, photo: [] } });
+    await hook({ message: { chat: { id: chat, type: 'private' }, voice: { file_id: 'v' } } });
     expect((await messages()).map((m) => m.text)).toEqual(['Por segurança, só respondo em conversa privada.',
-      'Por enquanto só entendo texto.']);
+      'Entendo texto e fotos. Áudio, vídeo e figurinhas ainda não.']);
   });
 
   it('/nova, /tarefas com botão de concluir, /hoje e /semana', async () => {

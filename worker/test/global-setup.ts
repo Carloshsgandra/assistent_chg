@@ -13,12 +13,55 @@ export const TELEGRAM_MOCK_PORT = 8798;
  * uma (ou devolve um texto padrão). GET /__calls lista os corpos recebidos; DELETE /__calls limpa tudo.
  */
 export const ANTHROPIC_MOCK_PORT = 8797;
+/** API da Groq falsa (nunca a real), no mesmo esquema da Anthropic falsa: /__script, /__calls. */
+export const GROQ_MOCK_PORT = 8796;
+/** Segundo Worker local, configurado com a Groq (o primeiro usa a Anthropic). */
+export const GROQ_TEST_PORT = 8795;
 export const WEBHOOK_SECRET = 'segredo-do-webhook-de-teste-123';
 let proc: ChildProcess | undefined;
 let dir: string | undefined;
 let mock: Server | undefined;
 
 let claude: Server | undefined;
+let groq: Server | undefined;
+let groqProc: ChildProcess | undefined;
+let groqDir: string | undefined;
+
+function startGroqMock(): Promise<void> {
+  let queue: any[] = [];
+  let calls: { headers: Record<string, unknown>; body: any }[] = [];
+  groq = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => (raw += chunk));
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/__script') {
+        queue.push(...JSON.parse(raw));
+        res.end('{}');
+        return;
+      }
+      if (req.url === '/__calls') {
+        if (req.method === 'DELETE') {
+          calls = [];
+          queue = [];
+        }
+        res.end(JSON.stringify(calls));
+        return;
+      }
+      const { authorization, ...headers } = req.headers;
+      calls.push({ headers: { ...headers, authorization: authorization ? 'present' : 'absent' }, body: raw ? JSON.parse(raw) : null });
+      const next = queue.shift() ?? { message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' };
+      if (next.status) {
+        res.statusCode = next.status;
+        res.end(JSON.stringify({ error: { message: 'erro', code: next.code ?? null } }));
+        return;
+      }
+      res.end(JSON.stringify({ id: `chatcmpl-${calls.length}`, object: 'chat.completion', model: 'falso',
+        choices: [{ index: 0, ...next }] }));
+    });
+  });
+  return new Promise((resolve) => groq!.listen(GROQ_MOCK_PORT, '127.0.0.1', resolve));
+}
 
 function startAnthropicMock(): Promise<void> {
   let queue: any[] = [];
@@ -69,44 +112,66 @@ function startTelegramMock(): Promise<void> {
         res.end(JSON.stringify(calls));
         return;
       }
+      if ((req.url ?? '').startsWith('/file/')) {
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.end(Buffer.from('foto-falsa'));
+        return;
+      }
       const method = (req.url ?? '').split('/').pop() ?? '';
       calls.push({ method, body: raw ? JSON.parse(raw) : null });
-      const result = method === 'getMe' ? { id: 1, is_bot: true, username: 'cg_teste_bot' } : true;
+      const result = method === 'getMe' ? { id: 1, is_bot: true, username: 'cg_teste_bot' }
+        : method === 'getFile' ? { file_id: 'f1', file_path: 'photos/f1.jpg', file_size: 10 } : true;
       res.end(JSON.stringify({ ok: true, result }));
     });
   });
   return new Promise((resolve) => mock!.listen(TELEGRAM_MOCK_PORT, '127.0.0.1', resolve));
 }
 
-export default async function setup() {
-  await startTelegramMock();
-  await startAnthropicMock();
-  dir = mkdtempSync(join(tmpdir(), 'cg-worker-test-'));
-  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'assistente-cg', '--local', '--persist-to', dir],
-    { stdio: 'ignore' });
-  proc = spawn('npx', ['wrangler', 'dev', '--port', String(TEST_PORT), '--ip', '127.0.0.1', '--persist-to', dir,
-    '--var', 'COOKIE_SECURE:false', '--var', 'REGISTRATION_ENABLED:true',
-    '--var', 'JWT_SECRET:segredo-de-teste-com-mais-de-32-bytes-0123456789',
-    '--var', 'TELEGRAM_BOT_TOKEN:123:token-falso', '--var', `TELEGRAM_WEBHOOK_SECRET:${WEBHOOK_SECRET}`,
-    '--var', `TELEGRAM_API_BASE:http://127.0.0.1:${TELEGRAM_MOCK_PORT}`, '--var', 'ANTHROPIC_API_KEY:chave-falsa-de-teste',
-    '--var', `ANTHROPIC_BASE_URL:http://127.0.0.1:${ANTHROPIC_MOCK_PORT}`, '--var', 'ASSISTANT_MAX_MESSAGES_PER_HOUR:6',
-    '--test-scheduled'],
-  { stdio: 'ignore', detached: true });
+async function waitUp(port: number) {
   const deadline = Date.now() + 90_000;
   for (;;) {
     try {
-      const r = await fetch(`http://127.0.0.1:${TEST_PORT}/api/health`);
-      if (r.ok) break;
+      const r = await fetch(`http://127.0.0.1:${port}/api/health`);
+      if (r.ok) return;
     } catch {
       // ainda subindo
     }
     if (Date.now() > deadline) throw new Error('wrangler dev não subiu');
     await new Promise((r) => setTimeout(r, 500));
   }
+}
+
+const COMMON_VARS = ['--var', 'COOKIE_SECURE:false', '--var', 'REGISTRATION_ENABLED:true',
+  '--var', 'JWT_SECRET:segredo-de-teste-com-mais-de-32-bytes-0123456789',
+  '--var', 'TELEGRAM_BOT_TOKEN:123:token-falso', '--var', `TELEGRAM_WEBHOOK_SECRET:${WEBHOOK_SECRET}`,
+  '--var', `TELEGRAM_API_BASE:http://127.0.0.1:${TELEGRAM_MOCK_PORT}`, '--var', 'ASSISTANT_MAX_MESSAGES_PER_HOUR:6'];
+
+export default async function setup() {
+  await startTelegramMock();
+  await startAnthropicMock();
+  await startGroqMock();
+  groqDir = mkdtempSync(join(tmpdir(), 'cg-worker-test-groq-'));
+  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'assistente-cg', '--local', '--persist-to', groqDir],
+    { stdio: 'ignore' });
+  groqProc = spawn('npx', ['wrangler', 'dev', '--port', String(GROQ_TEST_PORT), '--ip', '127.0.0.1',
+    '--inspector-port', '9330', '--persist-to', groqDir, ...COMMON_VARS, '--var', 'GROQ_API_KEY:chave-groq-falsa',
+    '--var', `GROQ_BASE_URL:http://127.0.0.1:${GROQ_MOCK_PORT}/openai`], { stdio: 'ignore', detached: true });
+  dir = mkdtempSync(join(tmpdir(), 'cg-worker-test-'));
+  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'assistente-cg', '--local', '--persist-to', dir],
+    { stdio: 'ignore' });
+  proc = spawn('npx', ['wrangler', 'dev', '--port', String(TEST_PORT), '--ip', '127.0.0.1', '--persist-to', dir,
+    ...COMMON_VARS, '--var', 'ANTHROPIC_API_KEY:chave-falsa-de-teste',
+    '--var', `ANTHROPIC_BASE_URL:http://127.0.0.1:${ANTHROPIC_MOCK_PORT}`, '--test-scheduled'],
+  { stdio: 'ignore', detached: true });
+  await waitUp(TEST_PORT);
+  await waitUp(GROQ_TEST_PORT);
   return () => {
     if (proc?.pid) process.kill(-proc.pid, 'SIGTERM');
+    if (groqProc?.pid) process.kill(-groqProc.pid, 'SIGTERM');
     if (dir) rmSync(dir, { recursive: true, force: true });
+    if (groqDir) rmSync(groqDir, { recursive: true, force: true });
     mock?.close();
     claude?.close();
+    groq?.close();
   };
 }

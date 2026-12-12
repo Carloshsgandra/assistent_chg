@@ -77,12 +77,14 @@ export class AgendaComponent {
     }
     return map;
   });
+  /** Minutos ocupados por dia: duração dos compromissos mais o deslocamento de ida e volta. */
   protected readonly dayLoad = computed(() => {
-    const map = new Map<IsoDate, number>();
+    const map = new Map<IsoDate, { busy: number; travel: number }>();
     for (const o of this.occurrences() ?? []) {
-      if (!o.allDay && o.startTime && o.endTime) {
-        map.set(o.date, (map.get(o.date) ?? 0) + minutes(o.startTime, o.endTime));
-      }
+      const cur = map.get(o.date) ?? { busy: 0, travel: 0 };
+      if (!o.allDay && o.startTime && o.endTime) cur.busy += minutes(o.startTime, o.endTime);
+      cur.travel += (o.travelBefore ?? 0) + (o.travelAfter ?? 0);
+      map.set(o.date, cur);
     }
     return map;
   });
@@ -148,8 +150,18 @@ export class AgendaComponent {
   }
 
   protected loadLabel(day: IsoDate): string {
-    const m = this.dayLoad().get(day) ?? 0;
-    return m ? formatMinutes(m) + ' ocupadas' : '';
+    const l = this.dayLoad().get(day);
+    if (!l || l.busy + l.travel === 0) return '';
+    const total = formatMinutes(l.busy + l.travel) + ' ocupadas';
+    return l.travel ? `${total} (${formatMinutes(l.travel)} de deslocamento)` : total;
+  }
+
+  /** Horário de saída de casa, considerando o deslocamento de ida. */
+  protected leaveAt(o: Occurrence): string {
+    if (!o.startTime || !o.travelBefore) return '';
+    const [h, m] = o.startTime.split(':').map(Number);
+    const t = (((h * 60 + m - o.travelBefore) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
   }
 }
 

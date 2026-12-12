@@ -6,7 +6,8 @@ import { addDays, todayIn } from '../lib/dates';
 import { fromCents } from '../lib/money';
 import { Validator } from '../lib/validation';
 import { requireAuth } from './auth';
-import { assistantStatus, chat, confirmAction, rejectAction, type ActionResponse } from './assistant';
+import { assistantStatus, chat, confirmAction, type ActionResponse, type ChatImage, MAX_IMAGE_BASE64, rejectAction }
+  from './assistant';
 import { dashboard } from './dashboard';
 import { completeTask, createTask, listTasks, type TaskResponse } from './tasks';
 
@@ -34,7 +35,10 @@ export const HELP = `Comandos:
 /notificacoes — liga/desliga o resumo diário (/notificacoes 7 muda o horário)
 /novaconversa — começa outra conversa com o assistente
 /sair — desvincula este chat
-Qualquer outro texto vai para o assistente (se estiver ativo).`;
+Qualquer outro texto vai para o assistente (se estiver ativo). Você também pode mandar uma foto, com ou sem legenda.`;
+
+/** Fotos maiores que isso não são baixadas (o Telegram comprime fotos; arquivos de imagem podem ser grandes). */
+const MAX_PHOTO_BYTES = Math.floor((MAX_IMAGE_BASE64 * 3) / 4);
 
 interface LinkRow {
   id: string; user_id: string; chat_id: number; username: string | null; notify_daily: number; daily_hour: number;
@@ -63,6 +67,76 @@ export async function sendMessage(env: Env, chatId: number, text: string, button
   const body: Record<string, unknown> = { chat_id: chatId, text };
   if (buttons?.length) body.reply_markup = { inline_keyboard: buttons };
   await call(env, 'sendMessage', body);
+}
+
+/**
+ * Converte o Markdown simples das respostas da IA (negrito, itálico, código, títulos, listas) para o HTML aceito
+ * pelo Telegram. Sem isso os asteriscos aparecem crus na conversa.
+ */
+export function markdownToTelegramHtml(md: string): string {
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const blocks: string[] = [];
+  let s = md.replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, (_m, code: string) => {
+    blocks.push(`<pre>${esc(code.replace(/\n$/, ''))}</pre>`);
+    return `\u0000${blocks.length - 1}\u0000`;
+  });
+  s = esc(s)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>')
+    .replace(/__([^_\n]+?)__/g, '<b>$1</b>')
+    .replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s).,;:!?]|$)/gm, '$1<i>$2</i>')
+    .replace(/^#{1,6}\s+(.+)$/gm, '<b>$1</b>')
+    .replace(/^(\s*)[*-]\s+/gm, '$1• ');
+  return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => blocks[Number(i)]);
+}
+
+/** Resposta da IA formatada; se o Telegram recusar o HTML, manda o texto puro. */
+async function sendFormatted(env: Env, chatId: number, text: string) {
+  try {
+    await call(env, 'sendMessage', { chat_id: chatId, text: markdownToTelegramHtml(text), parse_mode: 'HTML' });
+  } catch {
+    await sendMessage(env, chatId, text);
+  }
+}
+
+/** Codifica bytes em base64 sem estourar a pilha (String.fromCharCode em blocos). */
+export function toBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** Baixa uma foto do Telegram. Devolve null (com aviso já enviado) se for grande demais ou de tipo não aceito. */
+async function downloadPhoto(env: Env, chatId: number, fileId: string, mime: string): Promise<ChatImage | null> {
+  const file = await call(env, 'getFile', { file_id: fileId });
+  if (!file?.file_path || (file.file_size ?? 0) > MAX_PHOTO_BYTES) {
+    await sendMessage(env, chatId, 'Imagem grande demais. Mande como foto (comprimida), não como arquivo.');
+    return null;
+  }
+  const base = env.TELEGRAM_API_BASE || 'https://api.telegram.org';
+  const r = await fetch(`${base}/file/bot${env.TELEGRAM_BOT_TOKEN}/${file.file_path}`);
+  if (!r.ok) throw new Error(`Telegram: download da foto falhou (HTTP ${r.status})`);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length > MAX_PHOTO_BYTES) {
+    await sendMessage(env, chatId, 'Imagem grande demais. Mande como foto (comprimida), não como arquivo.');
+    return null;
+  }
+  return { mediaType: mime as ChatImage['mediaType'], data: toBase64(bytes) };
+}
+
+/** Foto da mensagem: a maior versão de m.photo, ou um arquivo de imagem (JPG, PNG, WebP). */
+function photoOf(m: any): { fileId: string; mime: string } | null {
+  if (Array.isArray(m.photo) && m.photo.length) {
+    const sizes = [...m.photo].sort((a, b) => (a.file_size ?? 0) - (b.file_size ?? 0));
+    const fit = sizes.filter((p) => (p.file_size ?? 0) <= MAX_PHOTO_BYTES);
+    const best = fit.length ? fit[fit.length - 1] : sizes[0];
+    return { fileId: best.file_id, mime: 'image/jpeg' };
+  }
+  const doc = m.document;
+  if (doc?.file_id && ['image/jpeg', 'image/png', 'image/webp'].includes(doc.mime_type)) {
+    return { fileId: doc.file_id, mime: doc.mime_type };
+  }
+  return null;
 }
 
 async function answerCallback(env: Env, id: string, text: string) {
@@ -265,12 +339,13 @@ async function onMessage(env: Env, m: any) {
     await sendMessage(env, chatId, 'Por segurança, só respondo em conversa privada.');
     return;
   }
-  const text = typeof m.text === 'string' ? m.text.trim() : '';
-  if (!text) {
-    await sendMessage(env, chatId, 'Por enquanto só entendo texto.');
+  const text = typeof m.text === 'string' ? m.text.trim() : typeof m.caption === 'string' ? m.caption.trim() : '';
+  const photo = photoOf(m);
+  if (!text && !photo) {
+    await sendMessage(env, chatId, 'Entendo texto e fotos. Áudio, vídeo e figurinhas ainda não.');
     return;
   }
-  const command = commandOf(text);
+  const command = photo ? '' : commandOf(text);
   const arg = argOf(text);
   const link = await linkOfChat(env.DB, chatId);
   if (!link) {
@@ -278,6 +353,16 @@ async function onMessage(env: Env, m: any) {
     return;
   }
   const userId = link.user_id;
+  if (photo) {
+    if (!assistantStatus(env).configured) {
+      await sendMessage(env, chatId, 'O assistente com IA não está ativo neste servidor, então não consigo ver fotos.');
+      return;
+    }
+    await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
+    const image = await downloadPhoto(env, chatId, photo.fileId, photo.mime);
+    if (image) await ask(env, chatId, link, text, image);
+    return;
+  }
   switch (command) {
     case '/start':
     case '/ajuda':
@@ -386,7 +471,7 @@ async function onCallback(env: Env, cb: any) {
   await answerCallback(env, cb.id, 'Botão desconhecido.');
 }
 
-async function ask(env: Env, chatId: number, link: LinkRow, text: string) {
+async function ask(env: Env, chatId: number, link: LinkRow, text: string, image: ChatImage | null = null) {
   if (!assistantStatus(env).configured) {
     await sendMessage(env, chatId, `O assistente com IA não está ativo neste servidor. Use os comandos:\n\n${HELP}`);
     return;
@@ -399,11 +484,11 @@ async function ask(env: Env, chatId: number, link: LinkRow, text: string) {
   let r;
   try {
     try {
-      r = await chat(env, link.user_id, link.conversation_id, text);
+      r = await chat(env, link.user_id, link.conversation_id, text, image);
     } catch (err) {
       // A conversa foi apagada no Web App: começa outra.
       if (!(err instanceof ApiError) || err.code !== 'CONVERSATION_NOT_FOUND') throw err;
-      r = await chat(env, link.user_id, null, text);
+      r = await chat(env, link.user_id, null, text, image);
     }
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
@@ -411,7 +496,7 @@ async function ask(env: Env, chatId: number, link: LinkRow, text: string) {
     return;
   }
   await env.DB.prepare('UPDATE telegram_links SET conversation_id = ? WHERE id = ?').bind(r.conversationId, link.id).run();
-  await sendLong(env, chatId, r.reply.content);
+  for (const part of splitLong(r.reply.content)) await sendFormatted(env, chatId, part);
   for (const a of r.actions as ActionResponse[]) {
     await sendMessage(env, chatId, `Proposta: ${a.summary}`, [[
       { text: 'Confirmar', callback_data: `act:ok:${a.id}` }, { text: 'Recusar', callback_data: `act:no:${a.id}` }]]);
@@ -430,10 +515,6 @@ export function splitLong(text: string): string[] {
   }
   out.push(rest);
   return out;
-}
-
-async function sendLong(env: Env, chatId: number, text: string) {
-  for (const part of splitLong(text)) await sendMessage(env, chatId, part);
 }
 
 async function timezoneOf(env: Env, userId: string): Promise<string> {

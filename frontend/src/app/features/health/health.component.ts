@@ -8,18 +8,19 @@ import { HealthApi, HealthOverview, WORKOUT_KINDS, WorkoutKind } from '../../cor
 import { formatDay, formatMinutes, relativeDay, todayIn } from '../../core/ui/dates';
 import { ToastService } from '../../core/ui/toast.service';
 import { DialogComponent } from '../../shared/dialog.component';
+import { BodyTrackingComponent } from './body-tracking.component';
 
 /** Treino e sono: registro rápido e números da semana. Sem cobrança nem sequência. */
 @Component({
   selector: 'app-health',
-  imports: [FormsModule, DialogComponent],
+  imports: [FormsModule, DialogComponent, BodyTrackingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'page wide' },
   template: `
     <header class="page-head rise">
       <div>
         <p class="eyebrow">Saúde</p>
-        <h1 class="display">Treino e sono</h1>
+        <h1 class="display">Treino, sono e corpo</h1>
         <p class="lead">Registro leve. Os números servem para você perceber padrões, não para cobrar.</p>
       </div>
     </header>
@@ -96,6 +97,8 @@ import { DialogComponent } from '../../shared/dialog.component';
         </section>
       </div>
     }
+
+    <app-body-tracking [today]="today()" />
 
     <app-dialog heading="Referências pessoais" [open]="settingsOpen()" (closed)="settingsOpen.set(false)">
       <form (ngSubmit)="saveSettings()" novalidate>

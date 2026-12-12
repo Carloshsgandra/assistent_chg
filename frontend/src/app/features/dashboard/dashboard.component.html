@@ -72,16 +72,16 @@
         } @else {
           <ul class="events">
             @for (e of d.events; track e.eventId) {
-              <li>
+              <li [attr.data-color]="e.color ?? null">
                 <span class="time">{{ e.allDay ? 'Dia todo' : hhmm(e.startTime) + '–' + hhmm(e.endTime) }}</span>
-                <span class="name">{{ e.title }}@if (e.location) { <span class="muted"> · {{ e.location }}</span> }</span>
+                <span class="name">{{ e.title }}@if (e.location) { <span class="muted"> · {{ e.location }}</span> }@if (e.travelBefore || e.travelAfter) { <span class="muted"> · {{ e.travelBefore + e.travelAfter }} min de deslocamento</span> }</span>
               </li>
             }
           </ul>
         }
         <p class="load muted">
           Carga do dia: <strong>{{ formatMinutes(loadMinutes()) }}</strong>
-          ({{ formatMinutes(d.load.eventMinutes) }} em compromissos + {{ formatMinutes(d.load.taskMinutes) }} em tarefas)
+          ({{ formatMinutes(d.load.eventMinutes) }} em compromissos@if (d.load.travelMinutes) { + {{ formatMinutes(d.load.travelMinutes) }} de deslocamento } + {{ formatMinutes(d.load.taskMinutes) }} em tarefas)
           @if (d.load.tasksWithoutEstimate) { · {{ d.load.tasksWithoutEstimate }} sem estimativa }
         </p>
       </section>

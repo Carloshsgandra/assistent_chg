@@ -6,6 +6,7 @@ import { exportAssistant, registerAssistantRoutes } from './routes/assistant';
 import { exportEvents, exportHabits, registerAgendaRoutes } from './routes/agenda';
 import { exportCareer, registerCareerRoutes } from './routes/career';
 import { registerDashboardRoutes } from './routes/dashboard';
+import { exportFocus, registerFocusRoutes } from './routes/focus';
 import { exportLife, registerLifeRoutes } from './routes/life';
 import { registerReportRoutes } from './routes/reports';
 import { registerReviewRoutes } from './routes/reviews';
@@ -61,6 +62,7 @@ registerStudyRoutes(app);
 registerCareerRoutes(app);
 registerReviewRoutes(app);
 registerReportRoutes(app);
+registerFocusRoutes(app);
 
 app.get('/api/users/me/export', requireAuth, async (c) => {
   const user = await currentUser(c);
@@ -80,6 +82,7 @@ app.get('/api/users/me/export', requireAuth, async (c) => {
     health: life.health,
     studies: await exportStudies(c.env.DB, userId, today),
     career: await exportCareer(c.env.DB, userId),
+    focus: await exportFocus(c.env.DB, userId),
     assistant: await exportAssistant(c.env.DB, userId),
   };
   return json(data, 200, { 'Content-Disposition': 'attachment; filename="assistente-cg-dados.json"' });

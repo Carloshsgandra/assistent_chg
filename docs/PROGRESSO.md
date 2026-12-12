@@ -337,3 +337,32 @@ tinha as rotas.
 **Testes:** typecheck e 74 testes (11 novos cobrindo todos os módulos portados).
 
 **Ainda não feito:** imagens dos objetivos; o /semana do Telegram ainda não mostra estudos, treinos e hábitos.
+
+## Cloudflare Workers — fase 5 ✅ (2026-12-12)
+
+Pedido: cores por compromisso, tempo de deslocamento, Pomodoro, IA gratuita da Groq, conversa pelo Telegram
+corrigida com imagens, e acompanhamento físico.
+
+**Feito:**
+- Migração `0005_colors_focus_body.sql`: `events.color`, `events.travel_before` e `events.travel_after`, e as tabelas
+  `focus_sessions` e `body_measurements`.
+- Agenda: 10 cores por compromisso (tons próprios nos temas claro e escuro) e deslocamento de ida e volta em minutos.
+  A agenda mostra a hora de sair e o deslocamento entra na carga do dia (agenda e painel).
+- Foco (`/foco`): Pomodoro 25/5/15 ajustável, pausa longa a cada 4 ciclos, tempo calculado pelo horário de término
+  (aguenta aba em segundo plano e recarga), bipe e notificação opcional. Cada ciclo completo vira registro
+  (`/api/focus/*`), ligado a uma tarefa ou matéria se quiser.
+- Saúde: acompanhamento físico com peso, % de gordura, cintura, quadril, peito, braço e coxa; uma medida por dia,
+  variação desde a primeira medida e gráfico de peso (`/api/health/body`).
+- IA: provedor Groq (gratuito) além da Anthropic, com ferramentas no formato de chat completions e modelo de visão
+  para imagens. Nova ferramenta `get_health`.
+- Assistente na web: anexar imagem (reduzida no navegador para até 1600 px em JPEG).
+- Telegram: respostas da IA em HTML (antes saíam com `**` e `#` crus), fotos com legenda vão para a IA, aviso claro
+  para áudio, vídeo e figurinhas.
+
+**Testes:** typecheck e 84 testes do Worker (10 novos, incluindo um Worker com a Groq falsa); 31 testes do
+frontend. Conferido no navegador integrado com servidor local e Groq falsa: cor salva na agenda, ciclo de foco
+registrado, medidas e gráfico, imagem anexada chegando ao modelo de visão, e nenhuma tela com rolagem lateral em
+375 px.
+
+**Para ligar em produção:** aplicar a migração 0005 e publicar (`npm run deploy`), e gravar `GROQ_API_KEY` com
+`npx wrangler secret put GROQ_API_KEY`.

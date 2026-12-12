@@ -5,11 +5,14 @@ import { Hono } from 'hono';
 import type { AppContext, Env } from '../lib/http';
 import { ApiError, isUuid, json, newId, noContent, nowIso, pathId, readJson, stripNulls, userContext } from
   '../lib/http';
-import { isValidDate, isValidMonth, todayIn } from '../lib/dates';
+import { addDays, isValidDate, isValidMonth, todayIn } from '../lib/dates';
+import { type GroqMessage, type GroqTool, groqChat, groqConfigured, groqModel } from '../lib/groq';
 import { Validator } from '../lib/validation';
 import { occurrences } from './agenda';
 import { requireAuth } from './auth';
 import { dashboard } from './dashboard';
+import { focusSummary } from './focus';
+import { bodyBetween, healthOverview } from './life';
 import { summary } from './finance';
 import { listGoals } from './goals';
 import { LIFE_AREAS, createTask, getTask, listTasks, readTask, type TaskResponse, type TaskView } from './tasks';
@@ -27,7 +30,14 @@ const HISTORY_MESSAGES = 20;
 const MAX_RESULT_CHARS = 30_000;
 const MAX_MEMORIES = 100;
 const MAX_AGENDA_DAYS = 31;
-const NOT_CONFIGURED = 'O assistente com IA não está configurado neste servidor (defina ANTHROPIC_API_KEY).';
+const NOT_CONFIGURED = 'O assistente com IA não está configurado neste servidor (defina GROQ_API_KEY).';
+/** Imagem anexada: base64 de até ~2,8 MB (a Groq aceita até 4 MB por imagem em base64). */
+export const MAX_IMAGE_BASE64 = 3_800_000;
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
+export interface ChatImage { mediaType: (typeof IMAGE_TYPES)[number]; data: string }
+const IMAGE_MARK = '[imagem enviada]';
+const DEFAULT_IMAGE_PROMPT = 'O que você vê nesta imagem? Relacione com minha rotina se fizer sentido.';
+const GROQ_MAX_TOKENS = 4096;
 const CATEGORIES = ['PREFERENCE', 'FACT', 'ROUTINE', 'CONTEXT', 'OTHER'] as const;
 const ACTION_STATUSES = ['PENDING', 'CONFIRMED', 'REJECTED', 'FAILED'] as const;
 const VIEWS = ['TODAY', 'UPCOMING', 'OVERDUE', 'NO_DATE', 'OPEN', 'DONE'] as const;
@@ -36,10 +46,14 @@ const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
 // ---------- Configuração ----------
 
-function configured(env: Env): boolean {
-  return !!env.ANTHROPIC_API_KEY && env.ANTHROPIC_API_KEY.trim() !== '';
+/** Groq (gratuito) tem prioridade; a Anthropic fica como alternativa paga. */
+function provider(env: Env): 'GROQ' | 'ANTHROPIC' | null {
+  if (groqConfigured(env)) return 'GROQ';
+  if (env.ANTHROPIC_API_KEY && env.ANTHROPIC_API_KEY.trim() !== '') return 'ANTHROPIC';
+  return null;
 }
-const model = (env: Env) => env.ASSISTANT_MODEL?.trim() || 'claude-opus-5-5';
+const configured = (env: Env) => provider(env) !== null;
+const anthropicModel = (env: Env) => env.ASSISTANT_MODEL?.trim() || 'claude-opus-5-5';
 function effort(env: Env): (typeof EFFORTS)[number] {
   const e = env.ASSISTANT_EFFORT?.trim() as (typeof EFFORTS)[number] | undefined;
   return e && EFFORTS.includes(e) ? e : 'medium';
@@ -50,7 +64,9 @@ function maxPerHour(env: Env): number {
 }
 
 export function assistantStatus(env: Env) {
-  return { configured: configured(env), model: configured(env) ? model(env) : null, provider: 'Anthropic',
+  const p = provider(env);
+  return { configured: p !== null, model: p === 'GROQ' ? groqModel(env, false) : p === 'ANTHROPIC' ? anthropicModel(env) : null,
+    provider: p === 'GROQ' ? 'Groq' : p === 'ANTHROPIC' ? 'Anthropic' : null, images: p !== null,
     maxMessagesPerHour: maxPerHour(env) };
 }
 
@@ -266,7 +282,8 @@ const TOOLS: Tool[] = [
         .filter((t) => inRange(t.plannedDate) || inRange(t.dueDate)).map(compact);
       const events = (await occurrences(c.env.DB, c.userId, from, to)).map((o) => ({ date: o.date, title: o.title,
         startTime: o.startTime?.slice(0, 5) ?? null, endTime: o.endTime?.slice(0, 5) ?? null, allDay: o.allDay,
-        location: o.location, kind: o.kind }));
+        location: o.location, kind: o.kind, travelBeforeMinutes: o.travelBefore || null,
+        travelAfterMinutes: o.travelAfter || null }));
       return { events, tasks };
     }),
   tool('get_finance_month', 'Resumo financeiro do mês: receitas e despesas (total, realizado, pendente), saldo realizado e projetado, gastos por categoria e limites, contas a vencer, caixinhas e dívidas.',
@@ -278,6 +295,14 @@ const TOOLS: Tool[] = [
   tool('list_goals', 'Objetivos com progresso, prazo, etapas e se têm plano.',
     { status: enumProp('Situação (omita para todas)', GOAL_STATUSES) }, [],
     (c, i) => listGoals(c.env.DB, c.userId, null, oneOf(i, 'status', GOAL_STATUSES, false))),
+  tool('get_health', 'Saúde dos últimos 90 dias: treinos e sono por semana, medidas corporais (peso, gordura, cintura...) e sessões de foco (pomodoro) da semana.',
+    {}, [], async (c) => {
+      const h = await healthOverview(c.env.DB, c.userId, c.today);
+      return { workoutsThisWeek: h.workoutsThisWeek, minutesThisWeek: h.minutesThisWeek, avgSleep7: h.avgSleep7,
+        settings: h.settings, weeks: h.weeks, recentWorkouts: h.recentWorkouts,
+        body: (await bodyBetween(c.env.DB, c.userId, addDays(c.today, -89), c.today)).slice(0, 20),
+        focus: await focusSummary(c.env.DB, c.userId, c.today) };
+    }),
   tool('list_memories', 'O que o usuário pediu para o assistente lembrar (preferências, fatos, rotina, contexto).',
     {}, [], (c) => listMemories(c.env.DB, c.userId)),
   tool('propose_task', 'PROPÕE criar uma tarefa. Não cria: o usuário confirma no app. Use só quando o usuário pedir ou aceitar.',
@@ -354,7 +379,8 @@ async function runTool(ctx: ToolCtx, name: string, input: unknown): Promise<{ co
 const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 
 async function systemPrompt(db: D1Database, userId: string, today: string, tz: string): Promise<string> {
-  let s = `Você é o assistente pessoal do Assistente CG, um sistema de organização de vida de uma única pessoa. Suas ferramentas leem tarefas, objetivos, finanças, a agenda de compromissos e o painel do dia (que inclui hábitos e alertas). Hábitos em detalhe, estudos, carreira, saúde, diário e decisões existem no app, mas você não os lê: se perguntarem, diga isso e indique a tela.
+  let s = `Você é o assistente pessoal do Assistente CG, um sistema de organização de vida de uma única pessoa. Suas ferramentas leem tarefas, objetivos, finanças, a agenda de compromissos (com deslocamentos), a saúde (treinos, sono, medidas corporais e sessões de foco) e o painel do dia (que inclui hábitos e alertas). Hábitos em detalhe, estudos, carreira, diário e decisões existem no app, mas você não os lê: se perguntarem, diga isso e indique a tela.
+O usuário pode enviar imagens (foto de prato, treino, quadro, documento de estudo). Descreva só o que dá para ver; se a imagem não for clara, diga isso.
 
 Como trabalhar:
 - Responda em português do Brasil, de forma direta e honesta. Discorde quando os dados mostrarem outra coisa.
@@ -392,6 +418,7 @@ async function acquire(env: Env, userId: string) {
 
 /** Falha do provedor em mensagem segura para o usuário. Nunca loga corpo de resposta (pode ter dados enviados). */
 function providerError(err: unknown): ApiError {
+  if (err instanceof ApiError) return err;
   if (err instanceof Anthropic.RateLimitError) {
     return new ApiError(429, 'AI_PROVIDER_BUSY', 'O provedor de IA está limitando as requisições. Tente em instantes.');
   }
@@ -415,77 +442,139 @@ export interface ChatResult {
   truncated: boolean; refused: boolean;
 }
 
+interface Turn { role: 'user' | 'assistant'; content: string }
+interface RunInput {
+  env: Env; system: string; history: Turn[]; text: string; image: ChatImage | null; ctx: ToolCtx; used: Set<string>;
+}
+interface RunOutput { answer: string; refused: boolean; truncated: boolean; exhausted: boolean }
+
+/** Laço de ferramentas na Anthropic. A resposta do modelo volta ao histórico sem alteração. */
+async function runAnthropic(r: RunInput): Promise<RunOutput> {
+  const client = new Anthropic({ apiKey: r.env.ANTHROPIC_API_KEY, baseURL: r.env.ANTHROPIC_BASE_URL || undefined,
+    maxRetries: 2, timeout: 180_000 });
+  const messages: BetaMessageParam[] = r.history.map((m) => ({ role: m.role, content: m.content }));
+  messages.push({ role: 'user', content: r.image
+    ? [{ type: 'image', source: { type: 'base64', media_type: r.image.mediaType, data: r.image.data } },
+      { type: 'text', text: r.text }]
+    : r.text });
+  let response: Anthropic.Beta.Messages.BetaMessage;
+  let rounds = 0;
+  let exhausted = false;
+  for (;;) {
+    response = await client.beta.messages.create({
+      model: anthropicModel(r.env),
+      max_tokens: MAX_TOKENS,
+      system: r.system,
+      tools: TOOL_SPECS,
+      messages,
+      output_config: { effort: effort(r.env) },
+      // Se um classificador de segurança recusar, a API tenta um modelo alternativo na mesma chamada.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+    });
+    const calls = response.content.filter((b) => b.type === 'tool_use');
+    if (response.stop_reason !== 'tool_use' || calls.length === 0) break;
+    if (++rounds > MAX_TOOL_ROUNDS) {
+      exhausted = true;
+      break;
+    }
+    messages.push({ role: 'assistant', content: response.content as BetaContentBlockParam[] });
+    const results: BetaToolResultBlockParam[] = [];
+    for (const call of calls) {
+      r.used.add(call.name);
+      const out = await runTool(r.ctx, call.name, call.input);
+      results.push({ type: 'tool_result', tool_use_id: call.id, content: out.content, is_error: out.error });
+    }
+    messages.push({ role: 'user', content: results });
+  }
+  return {
+    answer: response.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n\n').trim(),
+    refused: response.stop_reason === 'refusal', truncated: response.stop_reason === 'max_tokens', exhausted,
+  };
+}
+
+const GROQ_TOOLS: GroqTool[] = TOOLS.map((t) => {
+  const spec = t.spec as { name: string; description: string; input_schema: Record<string, unknown> };
+  return { type: 'function', function: { name: spec.name, description: spec.description, parameters: spec.input_schema } };
+});
+
+/** Laço de ferramentas na Groq (formato de chat completions). */
+async function runGroq(r: RunInput): Promise<RunOutput> {
+  const messages: GroqMessage[] = [{ role: 'system', content: r.system },
+    ...r.history.map((m): GroqMessage => (m.role === 'user' ? { role: 'user', content: m.content }
+      : { role: 'assistant', content: m.content }))];
+  messages.push({ role: 'user', content: r.image
+    ? [{ type: 'text', text: r.text }, { type: 'image_url', image_url: { url: `data:${r.image.mediaType};base64,${r.image.data}` } }]
+    : r.text });
+  const model = groqModel(r.env, r.image !== null);
+  let rounds = 0;
+  for (;;) {
+    const choice = await groqChat(r.env, { model, messages, tools: GROQ_TOOLS, tool_choice: 'auto',
+      max_completion_tokens: GROQ_MAX_TOKENS, temperature: 0.4 });
+    const calls = choice.message.tool_calls ?? [];
+    if (calls.length === 0) {
+      return { answer: (choice.message.content ?? '').trim(), refused: false,
+        truncated: choice.finish_reason === 'length', exhausted: false };
+    }
+    if (++rounds > MAX_TOOL_ROUNDS) {
+      return { answer: (choice.message.content ?? '').trim(), refused: false, truncated: false, exhausted: true };
+    }
+    messages.push({ role: 'assistant', content: choice.message.content ?? null, tool_calls: calls });
+    for (const call of calls) {
+      r.used.add(call.function.name);
+      let input: unknown;
+      try {
+        input = call.function.arguments ? JSON.parse(call.function.arguments) : {};
+      } catch {
+        input = null;
+      }
+      const out = await runTool(r.ctx, call.function.name, input);
+      messages.push({ role: 'tool', tool_call_id: call.id, content: out.content });
+    }
+  }
+}
+
 /**
  * Uma rodada de conversa: monta o contexto, chama o modelo, executa as ferramentas pedidas e guarda só o texto
- * visível. Dentro da rodada o histórico só é acrescentado (a resposta do modelo volta sem alteração).
+ * visível. A imagem (se houver) vai só nesta chamada: não é guardada, fica apenas a marcação no texto.
  */
-export async function chat(env: Env, userId: string, conversationId: string | null, message: string):
-  Promise<ChatResult> {
+export async function chat(env: Env, userId: string, conversationId: string | null, message: string,
+  image: ChatImage | null = null): Promise<ChatResult> {
   if (!configured(env)) throw new ApiError(503, 'AI_NOT_CONFIGURED', NOT_CONFIGURED);
   const db = env.DB;
   const existing = conversationId ? await requireConversation(db, userId, conversationId) : null;
   await acquire(env, userId);
-  const text = message.trim();
+  const text = message.trim() || (image ? DEFAULT_IMAGE_PROMPT : '');
+  const stored = image ? `${text}\n\n${IMAGE_MARK}` : text;
   const tz = (await db.prepare('SELECT timezone FROM users WHERE id = ?').bind(userId).first<{ timezone: string }>())
     ?.timezone ?? 'America/Sao_Paulo';
   const today = todayIn(tz);
 
-  const messages: BetaMessageParam[] = [];
+  const history: Turn[] = [];
   if (existing) {
     const { results } = await db.prepare(
       'SELECT * FROM ai_messages WHERE conversation_id = ? AND user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?',
     ).bind(existing.id, userId, HISTORY_MESSAGES).all<MessageRow>();
     const recent = results.reverse();
     while (recent.length && recent[0].role !== 'USER') recent.shift(); // a API exige começar pelo usuário
-    for (const m of recent) messages.push({ role: m.role === 'USER' ? 'user' : 'assistant', content: m.content });
+    for (const m of recent) history.push({ role: m.role === 'USER' ? 'user' : 'assistant', content: m.content });
   }
-  messages.push({ role: 'user', content: text });
 
   // A conversa precisa existir antes das ferramentas, para as propostas ficarem vinculadas a ela.
   const convId = existing?.id ?? newId();
   if (!existing) {
-    const title = cut(text.replace(/\s+/g, ' '), 80);
+    const title = cut(stored.replace(/\s+/g, ' '), 80);
     await db.prepare('INSERT INTO ai_conversations (id, user_id, title, last_message_at, created_at) VALUES (?,?,?,?,?)')
       .bind(convId, userId, title, nowIso(), nowIso()).run();
   }
 
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined,
-    maxRetries: 2, timeout: 180_000 });
   const system = await systemPrompt(db, userId, today, tz);
   const ctx: ToolCtx = { env, userId, conversationId: convId, today, proposed: [] };
   const used = new Set<string>();
-  let response: Anthropic.Beta.Messages.BetaMessage;
-  let rounds = 0;
-  let exhausted = false;
+  let out: RunOutput;
   try {
-    for (;;) {
-      response = await client.beta.messages.create({
-        model: model(env),
-        max_tokens: MAX_TOKENS,
-        system,
-        tools: TOOL_SPECS,
-        messages,
-        output_config: { effort: effort(env) },
-        // Se um classificador de segurança recusar, a API tenta um modelo alternativo na mesma chamada.
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-      });
-      const calls = response.content.filter((b) => b.type === 'tool_use');
-      if (response.stop_reason !== 'tool_use' || calls.length === 0) break;
-      if (++rounds > MAX_TOOL_ROUNDS) {
-        exhausted = true;
-        break;
-      }
-      // Resposta inteira de volta, sem alterar (inclui blocos de raciocínio e de fallback).
-      messages.push({ role: 'assistant', content: response.content as BetaContentBlockParam[] });
-      const results: BetaToolResultBlockParam[] = [];
-      for (const call of calls) {
-        used.add(call.name);
-        const r = await runTool(ctx, call.name, call.input);
-        results.push({ type: 'tool_result', tool_use_id: call.id, content: r.content, is_error: r.error });
-      }
-      messages.push({ role: 'user', content: results });
-    }
+    const input = { env, system, history, text, image, ctx, used };
+    out = provider(env) === 'GROQ' ? await runGroq(input) : await runAnthropic(input);
   } catch (err) {
     if (!existing && ctx.proposed.length === 0) {
       await db.prepare('DELETE FROM ai_conversations WHERE id = ?').bind(convId).run();
@@ -493,17 +582,15 @@ export async function chat(env: Env, userId: string, conversationId: string | nu
     throw providerError(err);
   }
 
-  const refused = response.stop_reason === 'refusal';
-  const truncated = response.stop_reason === 'max_tokens';
-  let answer = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n\n').trim();
-  if (refused) {
+  let answer = out.answer;
+  if (out.refused) {
     answer = 'Não posso ajudar com esse pedido.';
-  } else if (exhausted) {
+  } else if (out.exhausted) {
     answer = `${answer ? `${answer}\n\n` : ''}Parei antes de concluir: a pergunta exigiu consultas demais. Tente algo mais específico.`;
   } else if (!answer) {
     answer = 'Não obtive uma resposta do modelo. Tente reformular.';
   }
-  if (truncated) answer += '\n\n(Resposta cortada pelo limite de tamanho.)';
+  if (out.truncated) answer += '\n\n(Resposta cortada pelo limite de tamanho.)';
 
   const now = nowIso();
   const replyId = newId();
@@ -511,14 +598,31 @@ export async function chat(env: Env, userId: string, conversationId: string | nu
   await db.batch([
     db.prepare('UPDATE ai_conversations SET last_message_at = ? WHERE id = ?').bind(now, convId),
     db.prepare("INSERT INTO ai_messages (id, user_id, conversation_id, role, content, created_at) VALUES (?,?,?,'USER',?,?)")
-      .bind(newId(), userId, convId, text, now),
+      .bind(newId(), userId, convId, stored, now),
     // Um milissegundo depois, para a ordem da conversa ficar estável.
     db.prepare(
       "INSERT INTO ai_messages (id, user_id, conversation_id, role, content, tools_used, created_at) VALUES (?,?,?,'ASSISTANT',?,?,?)",
     ).bind(replyId, userId, convId, answer, toolsUsed, new Date(Date.parse(now) + 1).toISOString()),
   ]);
   const saved = (await db.prepare('SELECT * FROM ai_messages WHERE id = ?').bind(replyId).first<MessageRow>())!;
-  return { conversationId: convId, reply: messageResponse(saved), actions: ctx.proposed, truncated, refused };
+  return { conversationId: convId, reply: messageResponse(saved), actions: ctx.proposed, truncated: out.truncated,
+    refused: out.refused };
+}
+
+/** Lê a imagem anexada (data URL) do corpo da requisição; null se ausente. */
+export function readImage(v: Validator, field = 'image'): ChatImage | null {
+  const raw = v.raw(field);
+  if (raw === null || raw === undefined || raw === '') return null;
+  const m = typeof raw === 'string' ? /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(raw) : null;
+  if (!m || !(IMAGE_TYPES as readonly string[]).includes(m[1])) {
+    v.fail(field, 'Imagem inválida: use JPG, PNG, WebP ou GIF.');
+    return null;
+  }
+  if (m[2].length > MAX_IMAGE_BASE64) {
+    v.fail(field, 'Imagem grande demais (máximo de cerca de 2,5 MB).');
+    return null;
+  }
+  return { mediaType: m[1] as ChatImage['mediaType'], data: m[2] };
 }
 
 // ---------- Rotas ----------
@@ -531,11 +635,13 @@ export function registerAssistantRoutes(app: App) {
   app.get('/api/assistant/status', (c) => json(assistantStatus(c.env)));
 
   app.post('/api/assistant/chat', async (c) => {
-    const v = Validator.of(await readJson(c));
+    const v = Validator.of(await readJson(c, 5_000_000));
     const conversationId = v.uuid('conversationId');
-    const message = v.text('message', { required: 'Escreva uma mensagem.', max: 4000, maxMsg: 'Máximo de 4000 caracteres.' });
+    const image = readImage(v);
+    const message = v.text('message', { required: image ? undefined : 'Escreva uma mensagem.', max: 4000,
+      maxMsg: 'Máximo de 4000 caracteres.' });
     v.done();
-    return json(await chat(c.env, uid(c), conversationId, message!));
+    return json(await chat(c.env, uid(c), conversationId, message ?? '', image));
   });
 
   app.get('/api/assistant/conversations', async (c) => {

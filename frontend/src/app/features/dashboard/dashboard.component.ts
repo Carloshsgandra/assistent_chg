@@ -48,7 +48,7 @@ export class DashboardComponent {
   protected readonly priorityIds = computed(() => new Set(this.data()?.priorities.map((p) => p.id) ?? []));
   protected readonly loadMinutes = computed(() => {
     const l = this.data()?.load;
-    return l ? l.eventMinutes + l.taskMinutes : 0;
+    return l ? l.eventMinutes + (l.travelMinutes ?? 0) + l.taskMinutes : 0;
   });
   protected readonly isEmpty = computed(() => {
     const d = this.data();

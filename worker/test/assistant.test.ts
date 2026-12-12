@@ -24,7 +24,7 @@ describe('assistente: conversa', () => {
   it('responde, guarda a conversa e manda o pedido no formato certo', async () => {
     const c = await newUser();
     expect((await c.get('/api/assistant/status')).body).toEqual({ configured: true, model: 'claude-opus-5-5',
-      provider: 'Anthropic', maxMessagesPerHour: 6 });
+      provider: 'Anthropic', images: true, maxMessagesPerHour: 6 });
     await script(text('Olá! Como posso ajudar?'));
     const r = await c.post('/api/assistant/chat', { message: '  Oi,   tudo bem? ' });
     expect(r.status).toBe(200);
@@ -37,7 +37,7 @@ describe('assistente: conversa', () => {
     expect(req.body.thinking).toBeUndefined();
     expect(req.body.system).toContain(`, ${today()} (fuso America/Sao_Paulo)`);
     expect(req.body.tools.map((t: any) => t.name)).toEqual(['get_today', 'list_tasks', 'get_agenda',
-      'get_finance_month', 'list_goals', 'list_memories', 'propose_task', 'propose_plan_task', 'propose_memory']);
+      'get_finance_month', 'list_goals', 'get_health', 'list_memories', 'propose_task', 'propose_plan_task', 'propose_memory']);
 
     // Segunda mensagem: o histórico volta só com o texto visível.
     await script(text('Segunda resposta'));

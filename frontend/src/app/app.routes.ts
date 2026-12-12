@@ -78,6 +78,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/career/career.component').then((m) => m.CareerComponent),
       },
       {
+        path: 'foco',
+        title: 'Foco · Assistente CG',
+        loadComponent: () => import('./features/focus/focus.component').then((m) => m.FocusComponent),
+      },
+      {
         path: 'saude',
         title: 'Saúde · Assistente CG',
         loadComponent: () => import('./features/health/health.component').then((m) => m.HealthComponent),

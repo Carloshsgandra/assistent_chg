@@ -6,7 +6,9 @@ import { Observable } from 'rxjs';
 export interface AssistantStatus {
   configured: boolean;
   model?: string | null;
-  provider: string;
+  provider: string | null;
+  /** O provedor atual aceita imagens anexadas. */
+  images?: boolean;
   maxMessagesPerHour: number;
 }
 export type MessageRole = 'USER' | 'ASSISTANT';
@@ -98,8 +100,9 @@ export class AssistantApi {
   status(): Observable<AssistantStatus> {
     return this.http.get<AssistantStatus>(`${this.base}/status`);
   }
-  chat(message: string, conversationId: string | null): Observable<ChatReply> {
-    return this.http.post<ChatReply>(`${this.base}/chat`, { message, conversationId });
+  /** image: data URL (JPEG/PNG/WebP/GIF) já reduzida no navegador. */
+  chat(message: string, conversationId: string | null, image: string | null = null): Observable<ChatReply> {
+    return this.http.post<ChatReply>(`${this.base}/chat`, image ? { message, conversationId, image } : { message, conversationId });
   }
   conversations(): Observable<ConversationSummary[]> {
     return this.http.get<ConversationSummary[]>(`${this.base}/conversations`);

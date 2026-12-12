@@ -39,6 +39,7 @@ export class ShellComponent {
     { path: '/relatorios', label: 'Relatórios', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2', exact: false },
     { section: 'Organização', path: '/tarefas', label: 'Tarefas', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9', exact: false },
     { path: '/agenda', label: 'Agenda', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z', exact: false },
+    { path: '/foco', label: 'Foco', icon: 'M12 22a9 9 0 100-18 9 9 0 000 18zM12 9v4l2 2M9 2h6', exact: false },
     { path: '/habitos', label: 'Hábitos', icon: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z', exact: false },
     { path: '/metas', label: 'Objetivos', icon: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4z', exact: false },
     { section: 'Desenvolvimento', path: '/financas', label: 'Finanças', icon: 'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6', exact: false },

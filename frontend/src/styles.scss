@@ -780,3 +780,28 @@ a {
     }
   }
 }
+
+/* ---------- Cores dos compromissos (data-color) ---------- */
+[data-color='RED'] { --ev: #c0392b; --ev-soft: #fbe9e7; }
+[data-color='ORANGE'] { --ev: #d35400; --ev-soft: #fdeee2; }
+[data-color='YELLOW'] { --ev: #b7950b; --ev-soft: #fcf5d9; }
+[data-color='GREEN'] { --ev: #2e7d32; --ev-soft: #e6f2e7; }
+[data-color='TEAL'] { --ev: #00796b; --ev-soft: #e0f2ef; }
+[data-color='BLUE'] { --ev: #1e6bb8; --ev-soft: #e5eff9; }
+[data-color='INDIGO'] { --ev: #3949ab; --ev-soft: #e8eaf6; }
+[data-color='PURPLE'] { --ev: #7b3fa0; --ev-soft: #f1e8f6; }
+[data-color='PINK'] { --ev: #c2185b; --ev-soft: #fce4ec; }
+[data-color='GRAY'] { --ev: #6b6a64; --ev-soft: #efeee9; }
+
+[data-theme='dark'] {
+  [data-color='RED'] { --ev: #ef8a7e; --ev-soft: #3a2220; }
+  [data-color='ORANGE'] { --ev: #f0a066; --ev-soft: #3a2a1d; }
+  [data-color='YELLOW'] { --ev: #e3c55a; --ev-soft: #36301b; }
+  [data-color='GREEN'] { --ev: #86c39d; --ev-soft: #1f2c25; }
+  [data-color='TEAL'] { --ev: #6cc4b8; --ev-soft: #1b2e2b; }
+  [data-color='BLUE'] { --ev: #7fb0e6; --ev-soft: #1c2938; }
+  [data-color='INDIGO'] { --ev: #9aa5e6; --ev-soft: #232740; }
+  [data-color='PURPLE'] { --ev: #c49ae0; --ev-soft: #2e2238; }
+  [data-color='PINK'] { --ev: #ee8fb3; --ev-soft: #3a2029; }
+  [data-color='GRAY'] { --ev: #a9a79f; --ev-soft: #2a2b28; }
+}
