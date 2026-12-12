@@ -1,29 +1,33 @@
 import { Hono } from 'hono';
 import type { Env } from './lib/http';
 import { ApiError, json, problem } from './lib/http';
-import { cleanupAuth, currentUser, registerAuthRoutes, requireAuth, userResponse } from './routes/auth';
-import { exportAssistant, registerAssistantRoutes } from './routes/assistant';
-import { exportEvents, exportHabits, registerAgendaRoutes } from './routes/agenda';
-import { exportCareer, registerCareerRoutes } from './routes/career';
+import { cleanupAuth, registerAuthRoutes, requireAuth } from './routes/auth';
+import { registerAssistantRoutes } from './routes/assistant';
+import { registerAgendaRoutes } from './routes/agenda';
+import { registerBackupRoutes, sendWeeklyBackups } from './routes/backup';
+import { registerCareerRoutes } from './routes/career';
 import { registerDashboardRoutes } from './routes/dashboard';
-import { exportFocus, registerFocusRoutes } from './routes/focus';
-import { exportLife, registerLifeRoutes } from './routes/life';
+import { registerFocusRoutes } from './routes/focus';
+import { registerLifeRoutes } from './routes/life';
 import { registerImageRoutes } from './routes/images';
 import { cleanupPush, registerPushRoutes, sendPushReminders } from './routes/push';
 import { registerReportRoutes } from './routes/reports';
 import { registerReviewRoutes } from './routes/reviews';
-import { exportStudies, registerStudyRoutes } from './routes/studies';
-import { exportFinance, registerFinanceRoutes } from './routes/finance';
-import { listGoals, registerGoalRoutes } from './routes/goals';
-import { exportTasks, registerTaskRoutes } from './routes/tasks';
+import { registerStudyRoutes } from './routes/studies';
+import { registerFinanceRoutes } from './routes/finance';
+import { registerGoalRoutes } from './routes/goals';
+import { hourlyMaintenance, registerSystemRoutes, track } from './routes/system';
+import { registerTaskRoutes } from './routes/tasks';
 import { cleanupTelegram, registerTelegramRoutes, sendDailyDigests } from './routes/telegram';
-import { todayIn } from './lib/dates';
 
 /**
  * Assistente CG no Cloudflare Workers. O Worker atende só /api/*; as telas (Angular) saem direto dos
  * assets estáticos, com fallback de SPA configurado no wrangler.jsonc.
  */
 const app = new Hono<{ Bindings: Env; Variables: { userId: string } }>();
+
+/** Segundo gatilho do wrangler.jsonc: rotinas de hora em hora (o outro roda a cada 5 minutos). */
+const HOURLY_CRON = '0 * * * *';
 
 const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 
@@ -67,30 +71,8 @@ registerCareerRoutes(app);
 registerReviewRoutes(app);
 registerReportRoutes(app);
 registerFocusRoutes(app);
-
-app.get('/api/users/me/export', requireAuth, async (c) => {
-  const user = await currentUser(c);
-  const userId = c.get('userId');
-  const today = todayIn(user.timezone);
-  const life = await exportLife(c.env.DB, userId, today);
-  const data = {
-    exportedAt: new Date().toISOString(),
-    profile: userResponse(user),
-    tasks: await exportTasks(c.env.DB, userId, today),
-    events: await exportEvents(c.env.DB, userId),
-    habits: await exportHabits(c.env.DB, userId),
-    goals: await listGoals(c.env.DB, userId, null, null),
-    finance: await exportFinance(c),
-    journal: life.journal,
-    decisions: life.decisions,
-    health: life.health,
-    studies: await exportStudies(c.env.DB, userId, today),
-    career: await exportCareer(c.env.DB, userId),
-    focus: await exportFocus(c.env.DB, userId),
-    assistant: await exportAssistant(c.env.DB, userId),
-  };
-  return json(data, 200, { 'Content-Disposition': 'attachment; filename="assistente-cg-dados.json"' });
-});
+registerBackupRoutes(app);
+registerSystemRoutes(app);
 
 // Rota de API inexistente: 401 sem login (não revela o que existe), 404 com login.
 app.all('/api/*', requireAuth, (c) =>
@@ -98,12 +80,26 @@ app.all('/api/*', requireAuth, (c) =>
 
 export default {
   fetch: app.fetch,
-  /** Cron a cada 15 minutos: resumo diário do Telegram; uma vez por dia (03h UTC), a limpeza. */
+  /**
+   * Cron a cada 5 minutos: resumos e lembretes no horário de cada usuário e backup semanal. De hora em hora, a
+   * verificação do modelo de IA e do espaço; uma vez por dia (03h UTC), a limpeza. Cada rotina registra o
+   * resultado em job_runs e avisa o dono depois de três falhas seguidas.
+   */
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     const now = new Date(event.scheduledTime);
-    const jobs = [sendDailyDigests(env, now), sendPushReminders(env, now)];
-    if (now.getUTCHours() === 3 && now.getUTCMinutes() < 5) jobs.push(cleanupAuth(env), cleanupTelegram(env), cleanupPush(env));
-    ctx.waitUntil(Promise.all(jobs));
-    await Promise.all(jobs);
+    const jobs: Promise<void>[] = [];
+    if (event.cron === HOURLY_CRON) {
+      jobs.push(track(env, 'maintenance', () => hourlyMaintenance(env)));
+      if (now.getUTCHours() === 3) {
+        jobs.push(track(env, 'cleanup', () => Promise.all([cleanupAuth(env), cleanupTelegram(env), cleanupPush(env)])));
+      }
+    } else {
+      jobs.push(track(env, 'telegram_digest', () => sendDailyDigests(env, now)),
+        track(env, 'push', () => sendPushReminders(env, now)),
+        track(env, 'telegram_backup', () => sendWeeklyBackups(env, now)));
+    }
+    const all = Promise.all(jobs);
+    ctx.waitUntil(all);
+    await all;
   },
 } satisfies ExportedHandler<Env>;

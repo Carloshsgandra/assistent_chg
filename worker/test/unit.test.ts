@@ -5,6 +5,7 @@ import { addMonths, canonicalTimezone, isValidDate, sameDayIn, todayIn } from '.
 import { hashPassword, verifyPassword } from '../src/lib/crypto';
 import { payoff } from '../src/routes/finance';
 import { markdownToTelegramHtml, toBase64 } from '../src/routes/telegram';
+import { chooseModel } from '../src/routes/system';
 
 describe('dinheiro', () => {
   it('converte reais para centavos sem erro de ponto flutuante', () => {
@@ -154,5 +155,17 @@ describe('telegram: formatação das respostas da IA', () => {
   it('codifica bytes em base64 em blocos', () => {
     const big = new Uint8Array(100_000).map((_, i) => i % 256);
     expect(toBase64(big)).toBe(Buffer.from(big).toString('base64'));
+  });
+});
+
+describe('escolha automática de modelo da Groq', () => {
+  const m = (...ids: string[]) => ids.map((id, i) => ({ id, context_window: 1000 * (i + 1) }));
+  it('prefere o configurado, depois a lista de preferência, depois o de chat com mais contexto', () => {
+    expect(chooseModel('text', 'x/meu', m('x/meu', 'openai/gpt-oss-20b'), [])).toBe('x/meu');
+    expect(chooseModel('text', 'x/meu', m('x/meu', 'openai/gpt-oss-20b'), ['x/meu'])).toBe('openai/gpt-oss-20b');
+    expect(chooseModel('text', 'a', m('whisper-large-v3', 'novo/pequeno', 'novo/grande', 'llama-guard-9'), ['a']))
+      .toBe('novo/grande');
+    expect(chooseModel('vision', 'a', m('novo/grande', 'meta-llama/llama-5-scout'), ['a'])).toBe('meta-llama/llama-5-scout');
+    expect(chooseModel('vision', 'a', m('novo/grande'), ['a'])).toBeNull();
   });
 });

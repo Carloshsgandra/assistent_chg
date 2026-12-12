@@ -6,6 +6,8 @@ export interface PushSettings {
   eventLeadMinutes: number;
   daily: boolean;
   dailyHour: number;
+  evening: boolean;
+  eveningHour: number;
 }
 export interface PushDevice {
   id: string;

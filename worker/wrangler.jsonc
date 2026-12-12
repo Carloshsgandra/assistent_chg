@@ -29,9 +29,8 @@
     "VAPID_PUBLIC_KEY": "BEBqbrip2nid_FS1Q5ULyGAhCR4cihBr5h72UIxD2blYzBcXWDQWdATBkaMkvz4U_VuW0LHYo1mLzil3KW3RN14",
     "VAPID_SUBJECT": "https://assistente-cg.carloshsgandracode.workers.dev"
   },
-  // Limpeza diária de sessões vencidas e tentativas de login antigas (03:00 UTC).
-  // A cada 5 min: resumo diário do Telegram e do push no horário de cada usuário, lembretes de compromisso por push;
-  // a limpeza roda uma vez por dia.
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // A cada 5 min: resumos do Telegram e do push no horário de cada usuário, lembretes de compromisso, fechamento
+  // do dia e backup semanal. De hora em hora: confere o modelo de IA e o espaço do banco; às 03:00 UTC, a limpeza.
+  "triggers": { "crons": ["*/5 * * * *", "0 * * * *"] },
   "observability": { "enabled": true }
 }

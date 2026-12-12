@@ -24,8 +24,10 @@ const DAILY_GRACE_HOURS = 3;
 
 interface SubRow { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; label: string | null;
   created_at: string; last_ok_at: string | null }
-interface PrefsRow { event_lead_minutes: number; daily: number; daily_hour: number; last_daily_on: string | null }
-const DEFAULT_PREFS: PrefsRow = { event_lead_minutes: 15, daily: 1, daily_hour: 7, last_daily_on: null };
+interface PrefsRow { event_lead_minutes: number; daily: number; daily_hour: number; last_daily_on: string | null;
+  evening: number; evening_hour: number; last_evening_on: string | null }
+const DEFAULT_PREFS: PrefsRow = { event_lead_minutes: 15, daily: 1, daily_hour: 7, last_daily_on: null, evening: 1,
+  evening_hour: 21, last_evening_on: null };
 
 export function vapidKeys(env: Env): VapidKeys | null {
   const publicKey = env.VAPID_PUBLIC_KEY?.trim();
@@ -49,7 +51,8 @@ async function prefsOf(db: D1Database, userId: string): Promise<PrefsRow> {
   return (await db.prepare('SELECT * FROM push_prefs WHERE user_id = ?').bind(userId).first<PrefsRow>()) ?? DEFAULT_PREFS;
 }
 
-const prefsResponse = (p: PrefsRow) => ({ eventLeadMinutes: p.event_lead_minutes, daily: p.daily === 1, dailyHour: p.daily_hour });
+const prefsResponse = (p: PrefsRow) => ({ eventLeadMinutes: p.event_lead_minutes, daily: p.daily === 1, dailyHour: p.daily_hour,
+  evening: p.evening === 1, eveningHour: p.evening_hour });
 
 async function config(env: Env, userId: string) {
   const keys = vapidKeys(env);
@@ -148,16 +151,23 @@ export function registerPushRoutes(app: App) {
   });
 
   app.put('/api/push/settings', async (c) => {
-    const v = Validator.of(await readJson(c, 4_000));
+    const body = (await readJson(c, 4_000) ?? {}) as Record<string, unknown>;
+    const v = Validator.of(body);
+    const current = await prefsOf(c.env.DB, c.get('userId'));
     const lead = v.int('eventLeadMinutes', { required: 'Informe a antecedência.', min: 0, max: 240,
       msg: 'Antecedência de 0 a 240 minutos.' });
     const daily = v.bool('daily');
     const hour = v.int('dailyHour', { required: 'Informe a hora.', min: 0, max: 23, msg: 'Hora entre 0 e 23.' });
+    // Campos do fechamento do dia são opcionais: ausentes, ficam como estão.
+    const evening = body.evening === undefined ? current.evening === 1 : v.bool('evening');
+    const eveningHour = body.eveningHour === undefined ? current.evening_hour
+      : v.int('eveningHour', { min: 0, max: 23, msg: 'Hora entre 0 e 23.' });
     v.done();
-    await c.env.DB.prepare(`INSERT INTO push_prefs (user_id, event_lead_minutes, daily, daily_hour, updated_at)
-      VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET event_lead_minutes = excluded.event_lead_minutes,
-      daily = excluded.daily, daily_hour = excluded.daily_hour, updated_at = excluded.updated_at`)
-      .bind(c.get('userId'), lead, daily ? 1 : 0, hour, nowIso()).run();
+    await c.env.DB.prepare(`INSERT INTO push_prefs (user_id, event_lead_minutes, daily, daily_hour, evening, evening_hour,
+      updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET
+      event_lead_minutes = excluded.event_lead_minutes, daily = excluded.daily, daily_hour = excluded.daily_hour,
+      evening = excluded.evening, evening_hour = excluded.evening_hour, updated_at = excluded.updated_at`)
+      .bind(c.get('userId'), lead, daily ? 1 : 0, hour, evening ? 1 : 0, eveningHour, nowIso()).run();
     return json(prefsResponse(await prefsOf(c.env.DB, c.get('userId'))));
   });
 
@@ -198,6 +208,7 @@ export async function sendPushReminders(env: Env, now = new Date()) {
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT s.user_id, u.timezone FROM push_subscriptions s JOIN users u ON u.id = s.user_id`,
   ).all<{ user_id: string; timezone: string }>();
+  let failures = 0;
   for (const u of results) {
     try {
       const prefs = await prefsOf(env.DB, u.user_id);
@@ -239,10 +250,44 @@ export async function sendPushReminders(env: Env, now = new Date()) {
           await notifyUser(env, u.user_id, { title: 'Seu dia', body, url: '/', tag: 'daily' });
         }
       }
+
+      if (prefs.evening === 1 && prefs.last_evening_on !== today && hour >= prefs.evening_hour
+        && hour < prefs.evening_hour + DAILY_GRACE_HOURS) {
+        const mark = await env.DB.prepare(`UPDATE push_prefs SET last_evening_on = ? WHERE user_id = ?
+          AND (last_evening_on IS NULL OR last_evening_on <> ?)`).bind(today, u.user_id, today).run();
+        if (mark.meta.changes === 1) {
+          const msg = await eveningMessage(env, u.user_id, today);
+          if (msg) await notifyUser(env, u.user_id, { ...msg, tag: 'evening' });
+        }
+      }
     } catch (err) {
+      failures++;
       console.error(`Push: lembretes não enviados (${(err as Error)?.name})`);
     }
   }
+  if (failures > 0 && failures === results.length) throw new Error('PushRemindersFailed');
+}
+
+/**
+ * Fechamento do dia: hábitos que faltam, convite ao diário e, aos domingos, a revisão da semana.
+ * Sem nada a dizer (tudo feito, diário escrito, dia comum), não manda nada.
+ */
+export async function eveningMessage(env: Env, userId: string, today: string): Promise<{ title: string; body: string; url: string } | null> {
+  const d = await dashboard(env, userId);
+  const pending = d.habits.filter((h) => !h.done).map((h) => h.name);
+  const journal = await env.DB.prepare('SELECT 1 FROM journal_entries WHERE user_id = ? AND day = ? LIMIT 1')
+    .bind(userId, today).first();
+  const sunday = new Date(`${today}T12:00:00Z`).getUTCDay() === 0;
+  const parts: string[] = [];
+  if (pending.length) {
+    const names = pending.slice(0, 3).join(', ') + (pending.length > 3 ? ` e mais ${pending.length - 3}` : '');
+    parts.push(`${pending.length === 1 ? 'Falta 1 hábito' : `Faltam ${pending.length} hábitos`}: ${names}.`);
+  }
+  if (!journal) parts.push('Anote como foi o dia no diário.');
+  if (sunday) parts.push('Domingo: revise a semana e escolha as prioridades da próxima.');
+  if (!parts.length) return null;
+  const url = sunday ? '/revisao' : pending.length ? '/habitos' : '/diario';
+  return { title: 'Fechamento do dia', body: parts.join(' '), url };
 }
 
 export async function cleanupPush(env: Env) {

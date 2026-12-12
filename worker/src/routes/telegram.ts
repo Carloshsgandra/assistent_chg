@@ -42,7 +42,7 @@ const MAX_PHOTO_BYTES = Math.floor((MAX_IMAGE_BASE64 * 3) / 4);
 
 interface LinkRow {
   id: string; user_id: string; chat_id: number; username: string | null; notify_daily: number; daily_hour: number;
-  last_digest_on: string | null; created_at: string; conversation_id: string | null;
+  last_digest_on: string | null; created_at: string; conversation_id: string | null; backup_weekly: number;
 }
 interface Button { text: string; callback_data: string }
 
@@ -61,6 +61,18 @@ async function call(env: Env, method: string, body: Record<string, unknown>): Pr
   // Nunca loga a URL (tem o token) nem o texto enviado.
   if (!r.ok || !data?.ok) throw new Error(`Telegram ${method} falhou (HTTP ${r.status})`);
   return data.result;
+}
+
+/** Arquivo no chat (backup). Multipart, como a API do Telegram exige para envio de arquivo. */
+export async function sendDocument(env: Env, chatId: number, filename: string, bytes: Uint8Array, caption: string) {
+  const base = env.TELEGRAM_API_BASE || 'https://api.telegram.org';
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  form.append('caption', caption);
+  form.append('document', new Blob([bytes], { type: 'application/json' }), filename);
+  const r = await fetch(`${base}/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, { method: 'POST', body: form });
+  const data = await r.json<any>().catch(() => null);
+  if (!r.ok || !data?.ok) throw new Error(`Telegram sendDocument falhou (HTTP ${r.status})`);
 }
 
 export async function sendMessage(env: Env, chatId: number, text: string, buttons?: Button[][]) {
@@ -174,7 +186,7 @@ async function status(env: Env, userId: string) {
   return {
     configured: configured(env), botUsername: bot, linked: !!link, username: link?.username ?? null,
     linkedAt: link?.created_at ?? null, notifyDaily: link ? link.notify_daily === 1 : true,
-    dailyHour: link?.daily_hour ?? 7,
+    dailyHour: link?.daily_hour ?? 7, backupWeekly: link ? link.backup_weekly === 1 : false,
     assistantAvailable: assistantStatus(env).configured,
   };
 }
@@ -196,9 +208,9 @@ function randomCode(): string {
   return out;
 }
 
-async function setSettings(db: D1Database, userId: string, notify: boolean, hour: number) {
-  await db.prepare('UPDATE telegram_links SET notify_daily = ?, daily_hour = ?, updated_at = ? WHERE user_id = ?')
-    .bind(notify ? 1 : 0, hour, nowIso(), userId).run();
+async function setSettings(db: D1Database, userId: string, notify: boolean, hour: number, backup: boolean | null) {
+  await db.prepare(`UPDATE telegram_links SET notify_daily = ?, daily_hour = ?, backup_weekly = COALESCE(?, backup_weekly),
+    updated_at = ? WHERE user_id = ?`).bind(notify ? 1 : 0, hour, backup === null ? null : backup ? 1 : 0, nowIso(), userId).run();
 }
 
 async function unlink(db: D1Database, userId: string) {
@@ -257,14 +269,16 @@ export function registerTelegramRoutes(app: App) {
   });
 
   app.put('/api/telegram/settings', requireAuth, async (c) => {
-    const v = Validator.of(await readJson(c));
+    const body = (await readJson(c) ?? {}) as Record<string, unknown>;
+    const v = Validator.of(body);
     const notifyDaily = v.bool('notifyDaily');
     const dailyHour = v.int('dailyHour', { min: 0, max: 23, msg: 'Hora entre 0 e 23.' }) ?? 0;
+    const backupWeekly = body.backupWeekly === undefined ? null : v.bool('backupWeekly');
     v.done();
     if (!await linkOfUser(c.env.DB, c.get('userId'))) {
       throw ApiError.notFound('TELEGRAM_NOT_LINKED', 'Nenhum Telegram vinculado.');
     }
-    await setSettings(c.env.DB, c.get('userId'), notifyDaily, dailyHour);
+    await setSettings(c.env.DB, c.get('userId'), notifyDaily, dailyHour, backupWeekly);
     return json(await status(c.env, c.get('userId')));
   });
 
@@ -577,7 +591,7 @@ async function notifications(env: Env, chatId: number, link: LinkRow, arg: strin
     }
     notify = true;
   }
-  await setSettings(env.DB, link.user_id, notify, hour);
+  await setSettings(env.DB, link.user_id, notify, hour, null);
   await sendMessage(env, chatId, notify ? `Resumo diário ligado, às ${hour}h (seu fuso).` : 'Resumo diário desligado.');
 }
 
@@ -653,6 +667,7 @@ export async function sendDailyDigests(env: Env, now = new Date()) {
   const { results } = await env.DB.prepare(
     'SELECT l.*, u.timezone FROM telegram_links l JOIN users u ON u.id = l.user_id WHERE l.notify_daily = 1',
   ).all<LinkRow & { timezone: string }>();
+  let failures = 0;
   for (const link of results) {
     try {
       const today = todayIn(link.timezone, now);
@@ -671,9 +686,11 @@ export async function sendDailyDigests(env: Env, now = new Date()) {
         throw err;
       }
     } catch (err) {
+      failures++;
       console.error(`Telegram: resumo diário não enviado (${(err as Error)?.name})`);
     }
   }
+  if (failures > 0 && failures === results.length) throw new Error('TelegramDigestFailed');
 }
 
 export async function cleanupTelegram(env: Env) {

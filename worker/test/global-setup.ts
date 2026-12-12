@@ -31,11 +31,24 @@ let groqDir: string | undefined;
 function startGroqMock(): Promise<void> {
   let queue: any[] = [];
   let calls: { headers: Record<string, unknown>; body: any }[] = [];
+  const defaultModels = () => ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'whisper-large-v3']
+    .map((id) => ({ id, object: 'model', active: true, context_window: 131072 }));
+  let models = defaultModels();
   groq = createServer((req, res) => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
+      // Lista de modelos: POST /__models troca, DELETE volta ao padrão; GET .../v1/models responde como a Groq.
+      if (req.url === '/__models') {
+        models = req.method === 'DELETE' ? defaultModels() : JSON.parse(raw);
+        res.end('{}');
+        return;
+      }
+      if (req.method === 'GET' && (req.url ?? '').endsWith('/v1/models')) {
+        res.end(JSON.stringify({ object: 'list', data: models }));
+        return;
+      }
       if (req.url === '/__script') {
         queue.push(...JSON.parse(raw));
         res.end('{}');
@@ -134,7 +147,8 @@ function startTelegramMock(): Promise<void> {
         return;
       }
       const method = (req.url ?? '').split('/').pop() ?? '';
-      calls.push({ method, body: raw ? JSON.parse(raw) : null });
+      const multipart = String(req.headers['content-type'] ?? '').startsWith('multipart/');
+      calls.push({ method, body: multipart ? { multipart: raw } : raw ? JSON.parse(raw) : null });
       const result = method === 'getMe' ? { id: 1, is_bot: true, username: 'cg_teste_bot' }
         : method === 'getFile' ? { file_id: 'f1', file_path: 'photos/f1.jpg', file_size: 10 } : true;
       res.end(JSON.stringify({ ok: true, result }));
@@ -180,7 +194,8 @@ export default async function setup() {
     { stdio: 'ignore' });
   groqProc = spawn('npx', ['wrangler', 'dev', '--port', String(GROQ_TEST_PORT), '--ip', '127.0.0.1',
     '--inspector-port', '9330', '--persist-to', groqDir, ...COMMON_VARS, '--var', 'GROQ_API_KEY:chave-groq-falsa',
-    '--var', `GROQ_BASE_URL:http://127.0.0.1:${GROQ_MOCK_PORT}/openai`], { stdio: 'ignore', detached: true });
+    '--var', `GROQ_BASE_URL:http://127.0.0.1:${GROQ_MOCK_PORT}/openai`, '--test-scheduled'],
+    { stdio: 'ignore', detached: true });
   dir = mkdtempSync(join(tmpdir(), 'cg-worker-test-'));
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'assistente-cg', '--local', '--persist-to', dir],
     { stdio: 'ignore' });

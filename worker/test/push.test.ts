@@ -50,6 +50,7 @@ const addDay = (d: string) => {
   return x.toISOString().slice(0, 10);
 };
 const runCron = () => fetch(`${BASE}/__scheduled?cron=*/5+*+*+*+*`);
+const ALL_DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
 describe('notificações push', () => {
   it('inscreve o aparelho, manda o teste cifrado e assinado com VAPID', async () => {
@@ -109,7 +110,7 @@ describe('notificações push', () => {
     const dev = device();
     await c.post('/api/push/subscriptions', dev.subscription);
     expect((await c.put('/api/push/settings', { eventLeadMinutes: 30, daily: false, dailyHour: 7 })).body)
-      .toEqual({ eventLeadMinutes: 30, daily: false, dailyHour: 7 });
+      .toEqual({ eventLeadMinutes: 30, daily: false, dailyHour: 7, evening: true, eveningHour: 21 });
     expect((await c.put('/api/push/settings', { eventLeadMinutes: 999, daily: true, dailyHour: 7 })).body.errors)
       .toEqual({ eventLeadMinutes: 'Antecedência de 0 a 240 minutos.' });
 
@@ -134,6 +135,53 @@ describe('notificações push', () => {
     const daily = all.filter((x) => x.title === 'Seu dia');
     expect(daily).toHaveLength(1);
     expect(daily[0].body).toMatch(/compromisso/);
+  });
+
+  it('fechamento do dia: hábitos que faltam e convite ao diário, uma vez; nada a dizer, nada enviado', async () => {
+    const c = await newUser();
+    const dev = device();
+    await c.post('/api/push/subscriptions', dev.subscription);
+    const hour = Math.floor(nowMinutes() / 60);
+    expect((await c.put('/api/push/settings', { eventLeadMinutes: 0, daily: false, dailyHour: 7, evening: true,
+      eveningHour: hour })).body).toMatchObject({ evening: true, eveningHour: hour });
+    // Campos do fechamento ausentes não mudam nada.
+    expect((await c.put('/api/push/settings', { eventLeadMinutes: 0, daily: false, dailyHour: 7 })).body.eveningHour).toBe(hour);
+    await c.post('/api/habits', { name: 'Ler 10 páginas', days: ALL_DAYS });
+    await runCron();
+    await runCron();
+    const got = (await pushesTo(dev)).map((p) => decrypt(dev, p.body)).filter((x) => x.title === 'Fechamento do dia');
+    expect(got).toHaveLength(1);
+    expect(got[0].body).toContain('Falta 1 hábito: Ler 10 páginas.');
+    expect(got[0].body).toContain('diário');
+
+    // Hábito feito e diário escrito num dia comum: sem mensagem.
+    const quiet = await newUser();
+    const dev2 = device();
+    await quiet.post('/api/push/subscriptions', dev2.subscription);
+    await quiet.put('/api/push/settings', { eventLeadMinutes: 0, daily: false, dailyHour: 7, evening: true, eveningHour: hour });
+    await quiet.post('/api/journal/entries', { kind: 'DAILY', content: 'Dia bom' });
+    await runCron();
+    const sunday = new Date(`${today()}T12:00:00Z`).getUTCDay() === 0;
+    expect((await pushesTo(dev2)).length).toBe(sunday ? 1 : 0);
+  });
+});
+
+describe('saúde do sistema', () => {
+  it('registra cada rotina do cron e mostra o estado', async () => {
+    const c = await newUser();
+    await runCron();
+    await fetch(`${BASE}/__scheduled?cron=0+*+*+*+*`);
+    const s = (await c.get('/api/system/status')).body;
+    expect(s.ai).toMatchObject({ configured: true, provider: 'Anthropic', autoSwitched: false });
+    expect(s.push).toEqual({ configured: true });
+    expect(s.cron.healthy).toBe(true);
+    const jobs = Object.fromEntries(s.jobs.map((j: any) => [j.job, j]));
+    for (const j of ['push', 'telegram_digest', 'telegram_backup', 'maintenance']) {
+      expect(jobs[j]).toMatchObject({ ok: true, failures: 0 });
+    }
+    expect(s.storage.dbLimitBytes).toBe(500 * 1024 * 1024);
+    expect(s.storage.dbBytes).toBeGreaterThan(0);
+    expect((await fetch(`${BASE}/api/system/status`)).status).toBe(401);
   });
 });
 

@@ -403,3 +403,23 @@ conferida, lembrete único pelo cron, resumo diário, inscrição morta, imagens
 integrado: logo, envio de imagem de 5 MB reduzida e salva, tela de notificações. O service worker não registra no
 navegador integrado do app (limitação dele); falta testar num iPhone real.
 
+## Fase 7: funcionar sozinho por anos ✅ (2026-12-12)
+
+Análise de longevidade em `docs/MANUTENCAO.md`. O que mudou:
+
+- **IA à prova de modelo descontinuado:** se a Groq desligar o modelo em uso, o servidor consulta os modelos ativos,
+  escolhe outro (lista de preferência, depois o de chat com mais contexto) e repete a pergunta sem o usuário perceber.
+  De hora em hora confere e volta ao modelo configurado quando ele reaparece. O dono é avisado.
+- **Saúde do sistema:** cada rotina do cron registra a última execução (`job_runs`); três falhas seguidas avisam o
+  dono por push e Telegram. Espaço do banco conferido de hora em hora, com aviso aos 80%. Tela nova em Configurações.
+- **Backup semanal no Telegram:** opcional; todo domingo, no horário do resumo, chega um JSON com todos os dados.
+  Botão "Enviar backup agora".
+- **Fechamento do dia (push):** à noite, no horário escolhido, lembra os hábitos que faltam, convida a escrever no
+  diário e, aos domingos, a revisar a semana. Sem nada pendente, não manda nada.
+- **Atalhos do app** (Android): Nova tarefa, Foco, Diário, Assistente.
+- Cron em dois gatilhos: a cada 5 min (lembretes, resumos, backup) e de hora em hora (verificações, limpeza às 03h UTC).
+- Corrigido um ciclo de importação que deixaria o limite de tamanho das fotos do Telegram sem valor.
+
+**Testes:** 94 testes do Worker (5 novos: troca automática de modelo e volta, escolha de modelo, saúde do sistema,
+fechamento do dia, backup no Telegram) e 31 do frontend. Tela de saúde do sistema conferida no navegador.
+

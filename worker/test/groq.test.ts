@@ -89,8 +89,11 @@ describe('assistente com a Groq', () => {
 
   it('modelo desligado na Groq vira mensagem clara; pensamento <think> não chega ao usuário; revisão como ferramenta', async () => {
     const c = await newUser('Teste', BASE);
+    // Sem nenhum modelo alternativo ativo, o erro chega claro ao usuário.
+    await fetch(`${GROQ}/__models`, { method: 'POST', body: '[]' });
     await script({ status: 404, code: 'model_not_found' });
     const r = await c.post('/api/assistant/chat', { message: 'Oi' });
+    await fetch(`${GROQ}/__models`, { method: 'DELETE' });
     expect(r.status).toBe(502);
     expect(r.body).toMatchObject({ code: 'AI_MODEL_UNAVAILABLE' });
     expect(r.body.detail).toContain('openai/gpt-oss-120b');
@@ -102,6 +105,31 @@ describe('assistente com a Groq', () => {
     expect(ok.body.reply).toMatchObject({ content: 'Semana tranquila.', toolsUsed: ['get_review'] });
     const result = JSON.parse((await groqCalls())[2].body.messages.at(-1).content);
     expect(result).toHaveProperty('from');
+  });
+
+  it('modelo que sai do ar é trocado sozinho e volta quando o configurado reaparece', async () => {
+    const c = await newUser('Teste', BASE);
+    const only = (ids: string[]) => fetch(`${GROQ}/__models`, { method: 'POST',
+      body: JSON.stringify(ids.map((id) => ({ id, active: true, context_window: 131072 }))) });
+    await only(['openai/gpt-oss-20b', 'whisper-large-v3']);
+    await script({ status: 404, code: 'model_decommissioned' }, answer('Oi! Tudo certo.'));
+    const r = await c.post('/api/assistant/chat', { message: 'Oi' });
+    expect(r.status).toBe(200);
+    expect(r.body.reply.content).toBe('Oi! Tudo certo.');
+    const [failed, retried] = await groqCalls();
+    expect(failed.body.model).toBe('openai/gpt-oss-120b');
+    expect(retried.body.model).toBe('openai/gpt-oss-20b');
+    expect((await c.get('/api/assistant/status')).body.model).toBe('openai/gpt-oss-20b');
+    const s = (await c.get('/api/system/status')).body;
+    expect(s.ai).toMatchObject({ model: 'openai/gpt-oss-20b', configuredModel: 'openai/gpt-oss-120b', autoSwitched: true });
+
+    // A verificação de hora em hora volta ao configurado quando ele está ativo de novo.
+    await fetch(`${GROQ}/__models`, { method: 'DELETE' });
+    await fetch(`${BASE}/__scheduled?cron=0+*+*+*+*`);
+    expect((await c.get('/api/assistant/status')).body.model).toBe('openai/gpt-oss-120b');
+    const after = (await c.get('/api/system/status')).body;
+    expect(after.ai).toMatchObject({ autoSwitched: false });
+    expect(after.ai.checkedAt).toBeTruthy();
   });
 
   it('Telegram: foto com legenda vai para a IA e a resposta sai formatada', async () => {

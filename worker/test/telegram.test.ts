@@ -166,6 +166,25 @@ describe('telegram: webhook', () => {
   });
 });
 
+describe('telegram: backup', () => {
+  it('liga o backup semanal e manda o arquivo com todos os dados quando pedido', async () => {
+    const { c, chat } = await linked();
+    await c.post('/api/tasks', { title: 'Tarefa do backup' });
+    expect((await c.put('/api/telegram/settings', { notifyDaily: true, dailyHour: 7, backupWeekly: true })).body.backupWeekly)
+      .toBe(true);
+    // Sem backupWeekly no corpo, a escolha fica como está.
+    expect((await c.put('/api/telegram/settings', { notifyDaily: true, dailyHour: 8 })).body.backupWeekly).toBe(true);
+    expect((await c.post('/api/telegram/backup')).body).toEqual({ sent: true });
+    const doc = (await calls()).find((x) => x.method === 'sendDocument');
+    expect(doc?.body.multipart).toContain('name="chat_id"');
+    expect(doc?.body.multipart).toContain(String(chat));
+    expect(doc?.body.multipart).toContain('filename="assistente-cg-');
+    expect(doc?.body.multipart).toContain('Tarefa do backup');
+    expect((await c.post('/api/telegram/backup')).body.code).toBe('BACKUP_TOO_SOON');
+    expect((await (await newUser()).post('/api/telegram/backup')).body.code).toBe('TELEGRAM_NOT_LINKED');
+  });
+});
+
 describe('telegram: resumo diário (cron)', () => {
   it('envia uma vez no horário escolhido e não repete no mesmo dia', async () => {
     const { c, chat } = await linked();

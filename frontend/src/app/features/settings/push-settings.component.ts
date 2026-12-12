@@ -68,7 +68,16 @@ type Support = 'ok' | 'ios-browser' | 'unsupported' | 'insecure';
                 @for (h of hours; track h) { <option [value]="h" [selected]="h === c.settings.dailyHour">{{ h }}h</option> }
               </select>
             </label>
+            <label class="check"><input type="checkbox" [checked]="c.settings.evening" (change)="setEvening($event)" [disabled]="busy()" />
+              Fechamento do dia</label>
+            <label class="hour">às
+              <select [value]="c.settings.eveningHour" (change)="setEveningHour($event)" [disabled]="busy() || !c.settings.evening" aria-label="Hora do fechamento do dia">
+                @for (h of hours; track h) { <option [value]="h" [selected]="h === c.settings.eveningHour">{{ h }}h</option> }
+              </select>
+            </label>
           </div>
+          <p class="small muted">Fechamento do dia: lembra os hábitos que faltam, convida a escrever no diário e, aos domingos,
+            a revisar a semana. Se estiver tudo feito, não chega nada.</p>
           <p class="small muted">O lembrete conta o tempo de deslocamento: com 30 min de ida e aviso de 15 min, ele chega 45 min antes.</p>
 
           @if (c.devices.length) {
@@ -214,6 +223,12 @@ export class PushSettingsComponent implements OnInit {
   }
   protected setHour(e: Event): void {
     this.save({ dailyHour: Number((e.target as HTMLSelectElement).value) });
+  }
+  protected setEvening(e: Event): void {
+    this.save({ evening: (e.target as HTMLInputElement).checked });
+  }
+  protected setEveningHour(e: Event): void {
+    this.save({ eveningHour: Number((e.target as HTMLSelectElement).value) });
   }
 
   private save(patch: Partial<PushSettings>): void {

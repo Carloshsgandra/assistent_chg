@@ -31,6 +31,7 @@ sem nenhuma mudança.
 | IA gratuita pela Groq, imagens no assistente (web e Telegram), respostas formatadas no Telegram | ✅ fase 5 |
 | Imagens dos objetivos (no D1, reduzidas no navegador) | ✅ fase 6 |
 | App instalável (PWA) e notificações push, inclusive no iPhone | ✅ fase 6 |
+| IA que troca de modelo sozinha, saúde do sistema, backup semanal no Telegram, fechamento do dia | ✅ fase 7 (ver `docs/MANUTENCAO.md`) |
 
 ## Diferenças em relação à versão Java
 

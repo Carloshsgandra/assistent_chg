@@ -10,6 +10,7 @@ export interface TelegramStatus {
   linkedAt: string | null;
   notifyDaily: boolean;
   dailyHour: number;
+  backupWeekly: boolean;
   assistantAvailable: boolean;
 }
 
@@ -31,8 +32,13 @@ export class TelegramApi {
     return this.http.post<TelegramPairing>('/api/telegram/pairing-code', {});
   }
 
-  settings(notifyDaily: boolean, dailyHour: number): Observable<TelegramStatus> {
-    return this.http.put<TelegramStatus>('/api/telegram/settings', { notifyDaily, dailyHour });
+  settings(notifyDaily: boolean, dailyHour: number, backupWeekly?: boolean): Observable<TelegramStatus> {
+    return this.http.put<TelegramStatus>('/api/telegram/settings', { notifyDaily, dailyHour, backupWeekly });
+  }
+
+  /** Manda agora, para o chat vinculado, um arquivo JSON com todos os dados. */
+  backupNow(): Observable<{ sent: boolean }> {
+    return this.http.post<{ sent: boolean }>('/api/telegram/backup', {});
   }
 
   unlink(): Observable<void> {

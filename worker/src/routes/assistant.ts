@@ -6,7 +6,8 @@ import type { AppContext, Env } from '../lib/http';
 import { ApiError, isUuid, json, newId, noContent, nowIso, pathId, readJson, stripNulls, userContext } from
   '../lib/http';
 import { addDays, isValidDate, isValidMonth, todayIn } from '../lib/dates';
-import { type GroqMessage, type GroqTool, groqChat, groqConfigured, groqModel } from '../lib/groq';
+import { type GroqMessage, type GroqTool, groqConfigured, groqModel } from '../lib/groq';
+import { groqChatResilient, groqModelInUse } from './system';
 import { Validator } from '../lib/validation';
 import { occurrences } from './agenda';
 import { requireAuth } from './auth';
@@ -524,10 +525,10 @@ async function runGroq(r: RunInput): Promise<RunOutput> {
   messages.push({ role: 'user', content: r.image
     ? [{ type: 'text', text: r.text }, { type: 'image_url', image_url: { url: `data:${r.image.mediaType};base64,${r.image.data}` } }]
     : r.text });
-  const model = groqModel(r.env, r.image !== null);
+  const kind = r.image !== null ? 'vision' : 'text';
   let rounds = 0;
   for (;;) {
-    const choice = await groqChat(r.env, { model, messages, tools: GROQ_TOOLS, tool_choice: 'auto',
+    const choice = await groqChatResilient(r.env, kind, { messages, tools: GROQ_TOOLS, tool_choice: 'auto',
       max_completion_tokens: GROQ_MAX_TOKENS, temperature: 0.4 });
     const calls = choice.message.tool_calls ?? [];
     if (calls.length === 0) {
@@ -650,7 +651,10 @@ export function registerAssistantRoutes(app: App) {
   const db = (c: AppContext) => c.env.DB;
   const uid = (c: AppContext) => c.get('userId');
 
-  app.get('/api/assistant/status', (c) => json(assistantStatus(c.env)));
+  app.get('/api/assistant/status', async (c) => {
+    const s = assistantStatus(c.env);
+    return json(s.provider === 'Groq' ? { ...s, model: await groqModelInUse(c.env, 'text') } : s);
+  });
 
   app.post('/api/assistant/chat', async (c) => {
     const v = Validator.of(await readJson(c, 5_000_000));

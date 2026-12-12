@@ -31,6 +31,13 @@ import { shortDateTime } from '../../core/ui/time';
               </select>
             </label>
           </div>
+          <div class="row">
+            <label class="check"><input type="checkbox" [checked]="s.backupWeekly" (change)="backup($event)" [disabled]="busy()" />
+              Backup semanal neste chat (domingo, no horário do resumo)</label>
+            <button type="button" class="btn ghost sm" (click)="backupNow()" [disabled]="busy()">Enviar backup agora</button>
+          </div>
+          <p class="small muted">O backup é um arquivo com todos os seus dados, guardado fora do servidor. Serve para
+            recuperar tudo se algo der errado.</p>
           <p class="small muted">Comandos no chat: /hoje, /tarefas, /nova, /semana, /notificacoes, /sair.
             @if (s.assistantAvailable) { Texto livre vai para o assistente; propostas pedem confirmação por botão. }
             @else { O assistente com IA está desativado; só os comandos funcionam. }</p>
@@ -105,9 +112,22 @@ export class TelegramSettingsComponent {
     this.save(true, Number((ev.target as HTMLSelectElement).value));
   }
 
-  private save(notify: boolean, hour: number): void {
+  protected backup(ev: Event): void {
+    const s = this.status()!;
+    this.save(s.notifyDaily, s.dailyHour, (ev.target as HTMLInputElement).checked);
+  }
+
+  protected backupNow(): void {
     this.busy.set(true);
-    this.api.settings(notify, hour).subscribe({
+    this.api.backupNow().subscribe({
+      next: () => { this.busy.set(false); this.toast.success('Backup enviado para o Telegram.'); },
+      error: (e) => { this.toast.error(toApiError(e).message); this.busy.set(false); },
+    });
+  }
+
+  private save(notify: boolean, hour: number, backup?: boolean): void {
+    this.busy.set(true);
+    this.api.settings(notify, hour, backup).subscribe({
       next: (s) => { this.status.set(s); this.busy.set(false); this.toast.success('Preferência salva.'); },
       error: (e) => { this.toast.error(toApiError(e).message); this.busy.set(false); this.load(); },
     });
