@@ -8,14 +8,16 @@ import { GoalApi, TaskApi } from '../../core/data/api.services';
 import { categoryLabel } from '../../core/data/labels';
 import { Goal, Milestone, Task } from '../../core/data/models';
 import { formatDay, todayIn } from '../../core/ui/dates';
+import { shrinkImage } from '../../core/ui/image';
 import { ToastService } from '../../core/ui/toast.service';
 import { AuthImageComponent } from '../../shared/auth-image.component';
 import { TaskEditorComponent } from '../tasks/task-editor.component';
 import { TaskRowComponent } from '../tasks/task-row.component';
 import { GoalFormComponent } from './goal-form.component';
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/** Limite antes de reduzir no navegador; o que vai ao servidor é um JPEG de até 1600 px. */
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
 @Component({
   selector: 'app-goal-detail',
@@ -105,11 +107,21 @@ export class GoalDetailComponent {
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      this.toast.error('A imagem deve ter no máximo 5 MB.');
+      this.toast.error('A imagem deve ter no máximo 20 MB.');
       return;
     }
     this.busy.set(true);
-    this.api.setImage(g.id, file).subscribe({
+    shrinkImage(file).then(
+      (small) => this.upload(g.id, new File([small], 'objetivo.jpg', { type: 'image/jpeg' })),
+      () => {
+        this.busy.set(false);
+        this.toast.error('Não consegui ler esta imagem. Tente JPEG ou PNG.');
+      },
+    );
+  }
+
+  private upload(goalId: string, file: File): void {
+    this.api.setImage(goalId, file).subscribe({
       next: (updated) => {
         this.busy.set(false);
         this.goal.set(updated);

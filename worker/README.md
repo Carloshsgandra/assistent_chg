@@ -29,7 +29,8 @@ sem nenhuma mudança.
 | Revisão semanal/mensal e relatórios (tendências, finanças, padrões) | ✅ fase 4 |
 | Cores e tempo de deslocamento nos compromissos, Pomodoro (foco), acompanhamento físico | ✅ fase 5 |
 | IA gratuita pela Groq, imagens no assistente (web e Telegram), respostas formatadas no Telegram | ✅ fase 5 |
-| Imagens dos objetivos | ❌ depois |
+| Imagens dos objetivos (no D1, reduzidas no navegador) | ✅ fase 6 |
+| App instalável (PWA) e notificações push, inclusive no iPhone | ✅ fase 6 |
 
 ## Diferenças em relação à versão Java
 
@@ -138,7 +139,17 @@ Eles cobrem:
    ```
    Para mudar o modelo, o esforço ou o limite por hora, use as variáveis `ASSISTANT_MODEL`, `ASSISTANT_EFFORT` e
    `ASSISTANT_MAX_MESSAGES_PER_HOUR` no `wrangler.jsonc`.
-9. Depois de criar a conta, troque `REGISTRATION_ENABLED` para `"false"` no `wrangler.jsonc` e rode
+9. (Opcional) Ligue as notificações push. Gere o par de chaves; a privada vai só para um arquivo:
+   ```bash
+   node scripts/vapid-keys.mjs /tmp/vapid_private
+   ```
+   Ponha a chave pública impressa em `vars.VAPID_PUBLIC_KEY` no `wrangler.jsonc` e grave a privada como segredo:
+   ```bash
+   npx wrangler secret put VAPID_PRIVATE_KEY < /tmp/vapid_private && rm /tmp/vapid_private
+   ```
+   No iPhone (iOS 16.4+): abra o site no Safari, Compartilhar › Adicionar à Tela de Início, abra pelo ícone e ative
+   em Configurações › Notificações no celular.
+10. Depois de criar a conta, troque `REGISTRATION_ENABLED` para `"false"` no `wrangler.jsonc` e rode
    `npm run deploy` de novo.
 
 Limites do plano gratuito que importam aqui:

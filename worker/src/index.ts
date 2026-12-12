@@ -8,6 +8,8 @@ import { exportCareer, registerCareerRoutes } from './routes/career';
 import { registerDashboardRoutes } from './routes/dashboard';
 import { exportFocus, registerFocusRoutes } from './routes/focus';
 import { exportLife, registerLifeRoutes } from './routes/life';
+import { registerImageRoutes } from './routes/images';
+import { cleanupPush, registerPushRoutes, sendPushReminders } from './routes/push';
 import { registerReportRoutes } from './routes/reports';
 import { registerReviewRoutes } from './routes/reviews';
 import { exportStudies, registerStudyRoutes } from './routes/studies';
@@ -53,6 +55,8 @@ registerAuthRoutes(app);
 registerFinanceRoutes(app);
 registerTaskRoutes(app);
 registerGoalRoutes(app);
+registerImageRoutes(app);
+registerPushRoutes(app);
 registerDashboardRoutes(app);
 registerTelegramRoutes(app);
 registerAssistantRoutes(app);
@@ -97,8 +101,8 @@ export default {
   /** Cron a cada 15 minutos: resumo diário do Telegram; uma vez por dia (03h UTC), a limpeza. */
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     const now = new Date(event.scheduledTime);
-    const jobs = [sendDailyDigests(env, now)];
-    if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) jobs.push(cleanupAuth(env), cleanupTelegram(env));
+    const jobs = [sendDailyDigests(env, now), sendPushReminders(env, now)];
+    if (now.getUTCHours() === 3 && now.getUTCMinutes() < 5) jobs.push(cleanupAuth(env), cleanupTelegram(env), cleanupPush(env));
     ctx.waitUntil(Promise.all(jobs));
     await Promise.all(jobs);
   },

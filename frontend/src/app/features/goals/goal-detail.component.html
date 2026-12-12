@@ -18,7 +18,7 @@
       <div class="img-actions">
         <label class="btn secondary sm" [class.disabled]="busy()">
           {{ g.imageId ? 'Trocar imagem' : 'Adicionar imagem' }}
-          <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onFile($event)" [disabled]="busy()" class="visually-hidden" />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" (change)="onFile($event)" [disabled]="busy()" class="visually-hidden" />
         </label>
         @if (g.imageId) { <button type="button" class="btn ghost sm" (click)="removeImage()">Remover</button> }
       </div>

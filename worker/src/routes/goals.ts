@@ -4,6 +4,7 @@ import { ApiError, json, newId, noContent, nowIso, pathId, readJson } from '../l
 import { fromCents } from '../lib/money';
 import { Validator, clean } from '../lib/validation';
 import { requireAuth } from './auth';
+import { deleteImage, storeImage } from './images';
 import { countByGoal } from './tasks';
 
 type App = Hono<{ Bindings: Env; Variables: { userId: string } }>;
@@ -186,8 +187,9 @@ export function registerGoalRoutes(app: App) {
 
   app.delete('/api/goals/:id', async (c) => {
     const id = pathId(c);
-    await requireGoal(db(c), uid(c), id);
+    const goal = await requireGoal(db(c), uid(c), id);
     await db(c).prepare('DELETE FROM goals WHERE id = ?').bind(id).run();
+    if (goal.image_id) await deleteImage(db(c), uid(c), goal.image_id);
     return noContent();
   });
 
@@ -230,10 +232,22 @@ export function registerGoalRoutes(app: App) {
     return json(await getGoal(db(c), uid(c), id));
   });
 
-  // Imagens do Vision Board ainda não existem nesta versão (precisam de armazenamento de arquivos).
-  const noImages = () => {
-    throw new ApiError(501, 'IMAGES_NOT_AVAILABLE', 'Imagens ainda não estão disponíveis nesta versão do servidor.');
-  };
-  app.put('/api/goals/:id/image', noImages);
-  app.delete('/api/goals/:id/image', noImages);
+  // Imagem do Vision Board: uma por objetivo; trocar apaga a anterior.
+  app.put('/api/goals/:id/image', async (c) => {
+    const id = pathId(c);
+    const goal = await requireGoal(db(c), uid(c), id);
+    const imageId = await storeImage(c, uid(c));
+    await db(c).prepare('UPDATE goals SET image_id = ?, updated_at = ? WHERE id = ?').bind(imageId, nowIso(), id).run();
+    if (goal.image_id) await deleteImage(db(c), uid(c), goal.image_id);
+    return json(await getGoal(db(c), uid(c), id));
+  });
+  app.delete('/api/goals/:id/image', async (c) => {
+    const id = pathId(c);
+    const goal = await requireGoal(db(c), uid(c), id);
+    if (goal.image_id) {
+      await db(c).prepare('UPDATE goals SET image_id = NULL, updated_at = ? WHERE id = ?').bind(nowIso(), id).run();
+      await deleteImage(db(c), uid(c), goal.image_id);
+    }
+    return json(await getGoal(db(c), uid(c), id));
+  });
 }

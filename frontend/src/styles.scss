@@ -1,6 +1,6 @@
 
 /* ==========================================================================
-   Tokens — papel de caderno verde-sálvia, tinta verde-floresta e um sol âmbar reservado à marca.
+   Tokens — tirados da logo: tinta azul-noite, acento índigo e o degradê ciano→violeta reservado à marca.
    ========================================================================== */
 :root {
   --font-ui: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -27,50 +27,46 @@
 
 :root,
 [data-theme='light'] {
-  --bg: #f2f4f0;
+  --bg: #f4f5fb;
   --surface: #ffffff;
-  --surface-2: #e9ede6;
-  --border: #dbe1d7;
-  --border-strong: #c3cbbf;
-  --text: #18201b;
-  --text-2: #4f5a52;
-  --text-3: #7d877f;
-  --accent: #2f5d46;
-  --accent-hover: #244a37;
-  --accent-soft: #e0ebe3;
-  --logo-tile: #24493a;
-  --logo-ink: #eef5ef;
-  --logo-sun: #f2b84b;
+  --surface-2: #ecedf6;
+  --border: #dfe1ee;
+  --border-strong: #c6c9dc;
+  --text: #161827;
+  --text-2: #4c5068;
+  --text-3: #7c8099;
+  --accent: #4b45d6;
+  --accent-hover: #3d37b9;
+  --accent-soft: #e9e8fc;
   --accent-text: #ffffff;
-  --danger: #a5372c;
-  --danger-soft: #f8e9e6;
-  --success: #2f6b45;
-  --focus: #2f5d46;
-  --shadow: 0 1px 2px rgb(24 32 27 / 0.05), 0 6px 20px rgb(24 32 27 / 0.05);
+  --brand-gradient: linear-gradient(100deg, #18b4f5 0%, #4b5cff 50%, #9a3dfa 100%);
+  --danger: #b3372f;
+  --danger-soft: #fbe9e7;
+  --success: #24785a;
+  --focus: #4b45d6;
+  --shadow: 0 1px 2px rgb(22 24 39 / 0.05), 0 6px 20px rgb(22 24 39 / 0.06);
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: #0f1512;
-  --surface: #161e1a;
-  --surface-2: #1d2722;
-  --border: #27332c;
-  --border-strong: #37463d;
-  --text: #e8eee9;
-  --text-2: #a4b0a8;
-  --text-3: #74827a;
-  --logo-tile: #2a5541;
-  --logo-ink: #eef5ef;
-  --logo-sun: #f5c160;
-  --accent: #7fb898;
-  --accent-hover: #95c8aa;
-  --accent-soft: #1d3127;
-  --accent-text: #0f1a14;
-  --danger: #e38677;
-  --danger-soft: #2e1c19;
-  --success: #86c39d;
-  --focus: #95c8aa;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+  --bg: #0d0f19;
+  --surface: #141724;
+  --surface-2: #1b1f30;
+  --border: #252a3f;
+  --border-strong: #363c57;
+  --text: #e9eaf4;
+  --text-2: #a5a9c2;
+  --text-3: #767b96;
+  --accent: #9a97ff;
+  --accent-hover: #b1afff;
+  --accent-soft: #232450;
+  --accent-text: #0d0f19;
+  --brand-gradient: linear-gradient(100deg, #3cc6ff 0%, #6f7dff 50%, #b16bff 100%);
+  --danger: #f08a7e;
+  --danger-soft: #34191b;
+  --success: #6fd0a6;
+  --focus: #b1afff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.3);
   color-scheme: dark;
 }
 

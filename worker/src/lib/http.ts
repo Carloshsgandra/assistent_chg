@@ -25,6 +25,14 @@ export interface Env {
   GROQ_MODEL?: string;
   /** Modelo da Groq para mensagens com imagem. */
   GROQ_VISION_MODEL?: string;
+  /** Chave pública VAPID (base64url, 65 bytes), pública por natureza: vai no wrangler.jsonc. */
+  VAPID_PUBLIC_KEY?: string;
+  /** Chave privada VAPID (segredo, só o "d" em base64url). Sem ela as notificações push ficam desligadas. */
+  VAPID_PRIVATE_KEY?: string;
+  /** Contato exigido pelos serviços de push (URL https do site ou mailto:). */
+  VAPID_SUBJECT?: string;
+  /** Só para testes: origem aceita como serviço de push. */
+  PUSH_TEST_ORIGIN?: string;
   ASSISTANT_MODEL?: string;
   ASSISTANT_EFFORT?: string;
   ASSISTANT_MAX_MESSAGES_PER_HOUR?: string;

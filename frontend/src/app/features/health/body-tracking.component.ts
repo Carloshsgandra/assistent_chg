@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { toApiError } from '../../core/api/api-error';
@@ -98,7 +98,7 @@ import { ToastService } from '../../core/ui/toast.service';
     .rows .grow { display: flex; flex-wrap: wrap; align-items: center; }
   `,
 })
-export class BodyTrackingComponent {
+export class BodyTrackingComponent implements OnInit {
   readonly today = input.required<string>();
 
   private readonly api = inject(HealthApi);
@@ -143,11 +143,10 @@ export class BodyTrackingComponent {
   protected readonly weightLabel = computed(() =>
     'Peso: ' + this.weightPoints().map((p) => `${formatDay(p.date)} ${this.num(p.value)} kg`).join(', '));
 
-  constructor() {
-    queueMicrotask(() => {
-      this.date = this.today();
-      this.load();
-    });
+  ngOnInit(): void {
+    // Inputs só existem a partir daqui (no construtor, ler today() dispara o erro NG0950).
+    this.date = this.today();
+    this.load();
   }
 
   protected load(): void {

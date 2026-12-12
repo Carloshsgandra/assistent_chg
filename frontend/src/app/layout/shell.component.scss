@@ -60,8 +60,11 @@ svg {
   font-size: 20px;
   letter-spacing: -0.01em;
   .initials {
-    font-style: italic;
-    color: var(--accent);
+    font-weight: 600;
+    background: var(--brand-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 }
 

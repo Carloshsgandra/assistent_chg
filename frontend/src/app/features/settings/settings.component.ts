@@ -8,11 +8,12 @@ import { ThemePreference, ThemeService } from '../../core/theme/theme.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { shortDateTime, supportedTimezones } from '../../core/ui/time';
 import { AccountService } from '../../core/users/account.service';
+import { PushSettingsComponent } from './push-settings.component';
 import { TelegramSettingsComponent } from './telegram-settings.component';
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule, TelegramSettingsComponent],
+  imports: [ReactiveFormsModule, TelegramSettingsComponent, PushSettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',

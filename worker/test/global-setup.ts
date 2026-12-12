@@ -1,4 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -102,11 +103,26 @@ function startAnthropicMock(): Promise<void> {
 
 function startTelegramMock(): Promise<void> {
   let calls: { method: string; body: unknown }[] = [];
+  let pushes: { path: string; headers: Record<string, unknown>; body: string }[] = [];
   mock = createServer((req, res) => {
-    let raw = '';
-    req.on('data', (chunk) => (raw += chunk));
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
+      const buf = Buffer.concat(chunks);
+      const raw = buf.toString('utf8');
       res.setHeader('Content-Type', 'application/json');
+      // Serviço de push falso: guarda o corpo cifrado (base64) para o teste decifrar.
+      if (req.url === '/__push') {
+        if (req.method === 'DELETE') pushes = [];
+        res.end(JSON.stringify(pushes));
+        return;
+      }
+      if ((req.url ?? '').startsWith('/push/')) {
+        pushes.push({ path: req.url!, headers: req.headers, body: buf.toString('base64') });
+        res.statusCode = req.url!.startsWith('/push/gone') ? 410 : 201;
+        res.end('');
+        return;
+      }
       if (req.url === '/__calls') {
         if (req.method === 'DELETE') calls = [];
         res.end(JSON.stringify(calls));
@@ -141,6 +157,15 @@ async function waitUp(port: number) {
   }
 }
 
+/** Par VAPID só de teste, gerado a cada execução. */
+const vapid = (() => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const jwk = privateKey.export({ format: 'jwk' }) as { d: string; x: string; y: string };
+  const pub = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]);
+  return { publicKey: pub.toString('base64url'), privateKey: jwk.d };
+})();
+export const VAPID_TEST_PUBLIC_KEY = vapid.publicKey;
+
 const COMMON_VARS = ['--var', 'COOKIE_SECURE:false', '--var', 'REGISTRATION_ENABLED:true',
   '--var', 'JWT_SECRET:segredo-de-teste-com-mais-de-32-bytes-0123456789',
   '--var', 'TELEGRAM_BOT_TOKEN:123:token-falso', '--var', `TELEGRAM_WEBHOOK_SECRET:${WEBHOOK_SECRET}`,
@@ -161,6 +186,8 @@ export default async function setup() {
     { stdio: 'ignore' });
   proc = spawn('npx', ['wrangler', 'dev', '--port', String(TEST_PORT), '--ip', '127.0.0.1', '--persist-to', dir,
     ...COMMON_VARS, '--var', 'ANTHROPIC_API_KEY:chave-falsa-de-teste',
+    '--var', `VAPID_PUBLIC_KEY:${vapid.publicKey}`, '--var', `VAPID_PRIVATE_KEY:${vapid.privateKey}`,
+    '--var', 'VAPID_SUBJECT:https://assistente.test', '--var', `PUSH_TEST_ORIGIN:http://127.0.0.1:${TELEGRAM_MOCK_PORT}`,
     '--var', `ANTHROPIC_BASE_URL:http://127.0.0.1:${ANTHROPIC_MOCK_PORT}`, '--test-scheduled'],
   { stdio: 'ignore', detached: true });
   await waitUp(TEST_PORT);

@@ -17,6 +17,7 @@ import {
   TOOL_LABELS,
 } from '../../core/data/assistant';
 import { optionLabel } from '../../core/data/labels';
+import { blobToDataUrl, shrinkImage } from '../../core/ui/image';
 import { ToastService } from '../../core/ui/toast.service';
 
 type Tab = 'conversa' | 'acoes' | 'memoria';
@@ -377,7 +378,7 @@ export class AssistantComponent {
       return;
     }
     try {
-      this.image.set(await shrinkImage(file));
+      this.image.set(await blobToDataUrl(await shrinkImage(file)));
       this.chatError.set(null);
     } catch {
       this.chatError.set('Não consegui ler esta imagem.');
@@ -507,23 +508,3 @@ export class AssistantComponent {
   }
 }
 
-/**
- * Reduz a imagem no navegador antes de enviar (lado maior até 1600 px, JPEG 0,85): fica bem abaixo do limite do
- * servidor e do provedor de IA. GIF animado vira um quadro estático.
- */
-async function shrinkImage(file: File, maxSide = 1600): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const w = Math.max(1, Math.round(bitmap.width * scale));
-  const h = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('canvas');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  return canvas.toDataURL('image/jpeg', 0.85);
-}

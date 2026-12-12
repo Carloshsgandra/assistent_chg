@@ -382,3 +382,24 @@ registrado, medidas e gráfico, imagem anexada chegando ao modelo de visão, e n
 
 **Testes:** 85 testes do Worker e 31 do frontend.
 
+## Fase 6: logo, imagens dos objetivos e notificações no iPhone ✅ (2026-12-12)
+
+- **Logo:** a arte do robô com "CG" enviada pelo usuário, em três recortes (completa nas telas de entrada, robô com CG
+  no menu, rosto no topo do celular), favicon e ícones do app. A paleta foi refeita a partir dela: azul-noite e
+  acento índigo, com o degradê ciano→violeta só nas iniciais.
+- **Imagens dos objetivos:** antes davam "501 Not Implemented". Agora ficam no D1 (tabela `images`, migração 0006),
+  com tipo conferido pela assinatura do arquivo e limite de 1,9 MB; o navegador reduz para JPEG de até 1600 px antes
+  de enviar (aceita também HEIC do iPhone). `GET /api/images/:id` só para o dono.
+- **Notificações push (Web Push):** criptografia RFC 8291 e VAPID RFC 8292 com WebCrypto, sem bibliotecas.
+  Lembrete antes do compromisso contando o deslocamento, resumo do dia no horário escolhido, teste e lista de
+  aparelhos em Configurações. O cron passou a rodar a cada 5 minutos. Só aceita serviços de push conhecidos (Apple,
+  Google, Mozilla, Microsoft). Inscrição recusada pelo serviço (404/410) é apagada.
+- **App instalável:** manifesto, ícones e service worker (só push, sem cache). No iPhone, push exige o app na Tela de
+  Início (iOS 16.4+); a tela explica o passo a passo.
+- Corrigido o erro NG0950 na tela de Saúde (input lido antes de existir).
+
+**Testes:** 89 testes do Worker (4 novos: push cifrado e decifrado com a chave do aparelho, assinatura VAPID
+conferida, lembrete único pelo cron, resumo diário, inscrição morta, imagens) e 31 do frontend. No navegador
+integrado: logo, envio de imagem de 5 MB reduzida e salva, tela de notificações. O service worker não registra no
+navegador integrado do app (limitação dele); falta testar num iPhone real.
+

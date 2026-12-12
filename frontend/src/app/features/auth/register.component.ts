@@ -16,7 +16,7 @@ type Field = 'name' | 'email' | 'password';
   styleUrl: './auth-layout.scss',
   template: `
     <aside class="statement" aria-hidden="true">
-      <span class="brand"><app-logo [size]="34" /> Assistente CG</span>
+      <app-logo class="brand" variant="full" [size]="220" />
       <blockquote>Planejar é barato. Executar, revisar e corrigir é o que muda a vida.</blockquote>
       <span class="foot">Seus dados ficam no seu servidor.</span>
     </aside>

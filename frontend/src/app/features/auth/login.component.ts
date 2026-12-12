@@ -15,7 +15,7 @@ import { LogoComponent } from '../../shared/logo.component';
   styleUrl: './auth-layout.scss',
   template: `
     <aside class="statement" aria-hidden="true">
-      <span class="brand"><app-logo [size]="34" /> Assistente CG</span>
+      <app-logo class="brand" variant="full" [size]="220" />
       <blockquote>Motivação não é progresso. O que foi feito hoje?</blockquote>
       <span class="foot">Sua central de comando pessoal.</span>
     </aside>

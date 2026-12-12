@@ -5,7 +5,7 @@
     [attr.aria-expanded]="menuOpen()" aria-controls="sidebar" aria-label="Abrir menu">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
   </button>
-  <a routerLink="/" class="brand-link"><app-logo [size]="26" /><span class="brand">Assistente CG</span></a>
+  <a routerLink="/" class="brand-link"><app-logo variant="head" [size]="26" /><span class="brand">Assistente <span class="initials">CG</span></span></a>
 </header>
 
 @if (menuOpen()) {
@@ -14,7 +14,7 @@
 
 <nav id="sidebar" class="sidebar" [class.open]="menuOpen()" aria-label="Navegação principal">
   <a routerLink="/" class="brand-row" aria-label="Assistente CG, ir para o painel">
-    <app-logo [size]="30" />
+    <app-logo variant="mark" [size]="46" />
     <span class="brand">Assistente <span class="initials">CG</span></span>
   </a>
 

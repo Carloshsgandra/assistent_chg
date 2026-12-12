@@ -24,10 +24,14 @@
   ],
   "vars": {
     "REGISTRATION_ENABLED": "true",
-    "COOKIE_SECURE": "true"
+    "COOKIE_SECURE": "true",
+    // Notificações push. A chave pública é pública por natureza; a privada é o segredo VAPID_PRIVATE_KEY.
+    "VAPID_PUBLIC_KEY": "BEBqbrip2nid_FS1Q5ULyGAhCR4cihBr5h72UIxD2blYzBcXWDQWdATBkaMkvz4U_VuW0LHYo1mLzil3KW3RN14",
+    "VAPID_SUBJECT": "https://assistente-cg.carloshsgandracode.workers.dev"
   },
   // Limpeza diária de sessões vencidas e tentativas de login antigas (03:00 UTC).
-  // A cada 15 min: resumo diário do Telegram no horário de cada usuário; a limpeza roda uma vez por dia.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // A cada 5 min: resumo diário do Telegram e do push no horário de cada usuário, lembretes de compromisso por push;
+  // a limpeza roda uma vez por dia.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true }
 }
