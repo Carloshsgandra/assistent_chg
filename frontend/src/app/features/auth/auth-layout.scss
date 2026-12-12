@@ -77,7 +77,7 @@ form {
 
 @media (max-width: 860px) {
   :host {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .statement {
     padding: var(--space-5);

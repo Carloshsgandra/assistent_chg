@@ -108,7 +108,7 @@ import { DialogComponent } from '../../shared/dialog.component';
   styles: `
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4);
       p { flex: 1; font-size: 14px; strong { color: var(--text); } } }
-    .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-4); }
+    .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: var(--space-4); }
     .debt { padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2);
       header { display: flex; justify-content: space-between; align-items: flex-start; h3 { font-size: 16px; font-weight: 600; } }
       .balance { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; span { font-size: 14px; font-weight: 400; } } }

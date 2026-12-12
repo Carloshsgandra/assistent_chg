@@ -69,7 +69,7 @@ import { ToastService } from '../../core/ui/toast.service';
     }
   `,
   styles: `
-    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-4); align-items: start; }
+    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-4); align-items: start; }
     .block { padding: var(--space-4) var(--space-5); h2 { font-size: 15px; font-weight: 600; margin-bottom: var(--space-2); } }
     ul { list-style: none; margin: 0; padding: 0; }
     li { display: flex; align-items: center; gap: var(--space-1); padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px;

@@ -13,7 +13,7 @@
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
@@ -50,11 +50,11 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: var(--space-4);
   align-items: start;
   @media (max-width: 420px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -124,8 +124,9 @@
   padding: 0;
   li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--border);
     font-size: 14px;
@@ -137,18 +138,19 @@
     color: var(--text-2);
   }
   .desc {
-    flex: 1;
-    min-width: 60px;
+    flex: 1 1 60px;
+    min-width: 0;
     overflow-wrap: break-word;
   }
   .amt {
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 }
 
 .chart {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-2);
   height: 150px;
   align-items: end;
@@ -205,7 +207,7 @@
 .kv {
   margin: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   div {
     display: flex;

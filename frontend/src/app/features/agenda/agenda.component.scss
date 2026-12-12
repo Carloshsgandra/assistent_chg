@@ -251,7 +251,7 @@
 
 @media (max-width: 900px) {
   .week {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     .col {
       min-height: 0;
       border-right: 0;

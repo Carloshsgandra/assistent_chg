@@ -183,8 +183,8 @@ const SUGGESTIONS = [
   styles: `
     :host.wide { max-width: 1180px; }
     .bar { margin-bottom: var(--space-5); width: fit-content; }
-    .chat-layout { display: grid; grid-template-columns: 240px 1fr; gap: var(--space-4); align-items: start; }
-    @media (max-width: 820px) { .chat-layout { grid-template-columns: 1fr; } }
+    .chat-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+    @media (max-width: 820px) { .chat-layout { grid-template-columns: minmax(0, 1fr); } }
     .convs { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2);
       ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 60vh; overflow-y: auto; }
       li { display: flex; align-items: center; border-radius: 6px; &.on { background: var(--surface-2); } }
