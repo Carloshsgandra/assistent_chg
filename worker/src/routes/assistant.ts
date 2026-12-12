@@ -15,6 +15,8 @@ import { focusSummary } from './focus';
 import { bodyBetween, healthOverview } from './life';
 import { summary } from './finance';
 import { listGoals } from './goals';
+import { patterns, trends } from './reports';
+import { review } from './reviews';
 import { LIFE_AREAS, createTask, getTask, listTasks, readTask, type TaskResponse, type TaskView } from './tasks';
 
 /**
@@ -246,6 +248,12 @@ function oneOf<T extends string>(input: Input, key: string, values: readonly T[]
   if (s !== null && !values.includes(s as T)) throw ApiError.badRequest('INVALID_PARAM', `Valor inválido em ${key}.`);
   return s as T | null;
 }
+function clampInt(v: unknown, min: number, max: number, def: number): number {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && v !== null && v !== undefined && v !== '' ? Math.min(max, Math.max(min, n)) : def;
+}
+/** As funções de revisão e relatório usam só c.env e c.get('userId'); aqui o assistente as chama com o mesmo usuário. */
+const routeContext = (c: ToolCtx) => ({ env: c.env, get: (k: string) => (k === 'userId' ? c.userId : undefined) }) as unknown as AppContext;
 const daysBetween = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
 
 /** Tarefa resumida para o modelo (menos tokens, sem campos vazios). */
@@ -303,6 +311,16 @@ const TOOLS: Tool[] = [
         body: (await bodyBetween(c.env.DB, c.userId, addDays(c.today, -89), c.today)).slice(0, 20),
         focus: await focusSummary(c.env.DB, c.userId, c.today) };
     }),
+  tool('get_review', 'Revisão de uma semana ou mês já começado: tarefas, agenda, hábitos, finanças, estudos, saúde, diário e destaques. Use quando o usuário pedir para analisar a semana ou o mês.',
+    { period: enumProp('WEEK (semana de segunda a domingo) ou MONTH', ['WEEK', 'MONTH']),
+      date: dateProp('Qualquer dia dentro do período (omita para o período atual)') }, [],
+    (c, i) => review(routeContext(c), oneOf(i, 'period', ['WEEK', 'MONTH'] as const, false) ?? 'WEEK', date(i, 'date', false))),
+  tool('get_trends', 'Tendências semana a semana (tarefas concluídas, hábitos, treinos, sono, estudo, gastos) nas últimas N semanas.',
+    { weeks: { type: 'integer', description: 'Quantas semanas (4 a 26, padrão 8)' } }, [],
+    (c, i) => trends(routeContext(c), clampInt(i.weeks, 4, 26, 8))),
+  tool('get_patterns', 'Associações observadas nos registros (ex.: dias com treino × tarefas concluídas, sono × humor). Não são causas.',
+    { days: { type: 'integer', description: 'Janela em dias (30 a 365, padrão 90)' } }, [],
+    (c, i) => patterns(routeContext(c), clampInt(i.days, 30, 365, 90))),
   tool('list_memories', 'O que o usuário pediu para o assistente lembrar (preferências, fatos, rotina, contexto).',
     {}, [], (c) => listMemories(c.env.DB, c.userId)),
   tool('propose_task', 'PROPÕE criar uma tarefa. Não cria: o usuário confirma no app. Use só quando o usuário pedir ou aceitar.',

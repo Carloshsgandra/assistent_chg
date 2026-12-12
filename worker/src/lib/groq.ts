@@ -6,8 +6,9 @@ import { ApiError } from './http';
  * de requisições por minuto e por dia. Nunca loga o corpo das requisições nem das respostas.
  */
 
-export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
-export const DEFAULT_GROQ_VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+// Llama 3.3 70B e Llama 4 Scout foram desligados no plano gratuito em 2026 (ver console.groq.com/docs/deprecations).
+export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
+export const DEFAULT_GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
 const TIMEOUT_MS = 90_000;
 
 export type GroqContent = string | ({ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } })[];
@@ -44,7 +45,11 @@ export async function groqChat(env: Env, body: Record<string, unknown>): Promise
     throw new ApiError(502, 'AI_PROVIDER_ERROR', 'Não foi possível falar com o provedor de IA. Tente novamente.');
   }
   const data = await r.json<any>().catch(() => null);
-  if (r.ok && Array.isArray(data?.choices) && data.choices[0]?.message) return data.choices[0] as GroqChoice;
+  if (r.ok && Array.isArray(data?.choices) && data.choices[0]?.message) {
+    const choice = data.choices[0] as GroqChoice;
+    if (typeof choice.message.content === 'string') choice.message.content = stripReasoning(choice.message.content);
+    return choice;
+  }
   console.error(`Falha na API da Groq: status ${r.status}${data?.error?.code ? ` (${data.error.code})` : ''}`);
   if (r.status === 429) {
     throw new ApiError(429, 'AI_PROVIDER_BUSY',
@@ -56,8 +61,17 @@ export async function groqChat(env: Env, body: Record<string, unknown>): Promise
   if (r.status === 400 && data?.error?.code === 'tool_use_failed') {
     throw new ApiError(502, 'AI_TOOL_FAILED', 'O modelo se confundiu ao consultar seus dados. Tente reformular.');
   }
+  if (r.status === 404 || data?.error?.code === 'model_not_found' || data?.error?.code === 'model_decommissioned') {
+    throw new ApiError(502, 'AI_MODEL_UNAVAILABLE',
+      `O modelo ${String(body.model)} não está disponível na Groq. Ajuste GROQ_MODEL ou GROQ_VISION_MODEL.`);
+  }
   if (r.status === 413 || data?.error?.code === 'context_length_exceeded') {
     throw new ApiError(502, 'AI_PROVIDER_ERROR', 'A conversa ficou longa demais para o modelo. Comece uma conversa nova.');
   }
   throw new ApiError(502, 'AI_PROVIDER_ERROR', `O provedor de IA retornou um erro (${r.status}). Tente novamente.`);
+}
+
+/** Modelos de raciocínio (Qwen) podem devolver o pensamento entre <think>...</think> no texto: o usuário não vê. */
+export function stripReasoning(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s\S]*?<\/think>/, '').trim();
 }

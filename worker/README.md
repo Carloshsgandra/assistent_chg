@@ -44,7 +44,7 @@ sem nenhuma mudança.
 - **/semana no Telegram:** mostra tarefas concluídas (com a semana anterior), quanto foi pago e quanto foi
   recebido. Estudos, treinos e hábitos ainda não aparecem nele.
 - **Assistente com IA:** dois provedores. Com `GROQ_API_KEY` definida, usa a Groq (plano gratuito, API compatível
-  com a da OpenAI), com `llama-3.3-70b-versatile` para texto e `meta-llama/llama-4-scout-17b-16e-instruct` quando há
+  com a da OpenAI), com `openai/gpt-oss-120b` para texto e `qwen/qwen3.8-27b` quando há
   imagem (troque por `GROQ_MODEL` e `GROQ_VISION_MODEL`). Sem ela, usa o SDK oficial da Anthropic com
   `claude-opus-5-5`, esforço `medium` e fallback do servidor (`fallbacks: "default"`). A Groq vence quando as duas
   estão definidas. O limite gratuito da Groq estourado vira um aviso de "tente em instantes", não um erro genérico.

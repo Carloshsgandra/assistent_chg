@@ -59,7 +59,7 @@ async function daily(c: AppContext, tz: string, today: string, from: string, to:
   return d;
 }
 
-async function trends(c: AppContext, weeks: number) {
+export async function trends(c: AppContext, weeks: number) {
   if (weeks < 4 || weeks > 26) throw ApiError.badRequest('INVALID_RANGE', 'Escolha entre 4 e 26 semanas.');
   const tz = await userZone(c.env.DB, c.get('userId'));
   const today = localDate(new Date().toISOString(), tz);
@@ -120,7 +120,7 @@ async function financeReport(c: AppContext, months: number) {
     values: s.values.map((v) => fromCents(v)), total: fromCents(s.total) })) };
 }
 
-async function patterns(c: AppContext, days: number) {
+export async function patterns(c: AppContext, days: number) {
   if (days < 30 || days > 365) throw ApiError.badRequest('INVALID_RANGE', 'Escolha entre 30 e 365 dias.');
   const tz = await userZone(c.env.DB, c.get('userId'));
   const today = localDate(new Date().toISOString(), tz);

@@ -27,7 +27,7 @@ beforeEach(async () => {
 describe('assistente com a Groq', () => {
   it('usa a Groq quando GROQ_API_KEY existe e executa ferramentas no formato de chat completions', async () => {
     const c = await newUser('Teste', BASE);
-    expect((await c.get('/api/assistant/status')).body).toEqual({ configured: true, model: 'llama-3.3-70b-versatile',
+    expect((await c.get('/api/assistant/status')).body).toEqual({ configured: true, model: 'openai/gpt-oss-120b',
       provider: 'Groq', images: true, maxMessagesPerHour: 6 });
     await c.post('/api/health/workouts', { kind: 'WALK', minutes: 40 });
     await script(toolCall('call_1', 'get_health', '{}'), answer('Você caminhou **40 min** esta semana.'));
@@ -37,7 +37,7 @@ describe('assistente com a Groq', () => {
 
     const [first, second] = await groqCalls();
     expect(first.headers.authorization).toBe('present');
-    expect(first.body).toMatchObject({ model: 'llama-3.3-70b-versatile', tool_choice: 'auto' });
+    expect(first.body).toMatchObject({ model: 'openai/gpt-oss-120b', tool_choice: 'auto' });
     expect(first.body.messages[0].role).toBe('system');
     expect(first.body.messages[0].content).toContain(today());
     expect(first.body.messages.at(-1)).toEqual({ role: 'user', content: 'Como está minha saúde?' });
@@ -64,7 +64,7 @@ describe('assistente com a Groq', () => {
     const r = await c.post('/api/assistant/chat', { image: PNG });
     expect(r.status).toBe(200);
     const body = (await groqCalls())[0].body;
-    expect(body.model).toBe('meta-llama/llama-4-scout-17b-16e-instruct');
+    expect(body.model).toBe('qwen/qwen3.8-27b');
     expect(body.messages.at(-1).content).toEqual([
       { type: 'text', text: expect.stringContaining('O que você vê nesta imagem?') },
       { type: 'image_url', image_url: { url: PNG } }]);
@@ -87,6 +87,23 @@ describe('assistente com a Groq', () => {
     expect((await c.get('/api/assistant/conversations')).body).toEqual([]);
   });
 
+  it('modelo desligado na Groq vira mensagem clara; pensamento <think> não chega ao usuário; revisão como ferramenta', async () => {
+    const c = await newUser('Teste', BASE);
+    await script({ status: 404, code: 'model_not_found' });
+    const r = await c.post('/api/assistant/chat', { message: 'Oi' });
+    expect(r.status).toBe(502);
+    expect(r.body).toMatchObject({ code: 'AI_MODEL_UNAVAILABLE' });
+    expect(r.body.detail).toContain('openai/gpt-oss-120b');
+
+    await script(toolCall('call_r', 'get_review', '{"period":"WEEK"}'),
+      answer('<think>vou analisar</think>\nSemana tranquila.'));
+    const ok = await c.post('/api/assistant/chat', { message: 'Analise minha semana' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.reply).toMatchObject({ content: 'Semana tranquila.', toolsUsed: ['get_review'] });
+    const result = JSON.parse((await groqCalls())[2].body.messages.at(-1).content);
+    expect(result).toHaveProperty('from');
+  });
+
   it('Telegram: foto com legenda vai para a IA e a resposta sai formatada', async () => {
     const c = await newUser('Teste', BASE);
     const chat = 770_001 + Math.floor(Math.random() * 1000);
@@ -101,7 +118,7 @@ describe('assistente com a Groq', () => {
     await hook({ message: { chat: { id: chat, type: 'private' }, caption: 'Meu almoço',
       photo: [{ file_id: 'p_small', file_size: 5 }, { file_id: 'p_big', file_size: 10 }] } });
     const body = (await groqCalls())[0].body;
-    expect(body.model).toBe('meta-llama/llama-4-scout-17b-16e-instruct');
+    expect(body.model).toBe('qwen/qwen3.8-27b');
     expect(body.messages.at(-1).content[0]).toEqual({ type: 'text', text: 'Meu almoço' });
     expect(body.messages.at(-1).content[1].image_url.url)
       .toBe(`data:image/jpeg;base64,${Buffer.from('foto-falsa').toString('base64')}`);

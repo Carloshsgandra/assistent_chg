@@ -37,7 +37,7 @@ describe('assistente: conversa', () => {
     expect(req.body.thinking).toBeUndefined();
     expect(req.body.system).toContain(`, ${today()} (fuso America/Sao_Paulo)`);
     expect(req.body.tools.map((t: any) => t.name)).toEqual(['get_today', 'list_tasks', 'get_agenda',
-      'get_finance_month', 'list_goals', 'get_health', 'list_memories', 'propose_task', 'propose_plan_task', 'propose_memory']);
+      'get_finance_month', 'list_goals', 'get_health', 'get_review', 'get_trends', 'get_patterns', 'list_memories', 'propose_task', 'propose_plan_task', 'propose_memory']);
 
     // Segunda mensagem: o histórico volta só com o texto visível.
     await script(text('Segunda resposta'));

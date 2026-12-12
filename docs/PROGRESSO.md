@@ -366,3 +366,19 @@ registrado, medidas e gráfico, imagem anexada chegando ao modelo de visão, e n
 
 **Para ligar em produção:** aplicar a migração 0005 e publicar (`npm run deploy`), e gravar `GROQ_API_KEY` com
 `npx wrangler secret put GROQ_API_KEY`.
+
+## Correção da Groq, logo e ajustes visuais ✅ (2026-12-12)
+
+- **Erro 404 no assistente:** os modelos `llama-3.3-70b-versatile` e `meta-llama/llama-4-scout-17b-16e-instruct`
+  foram desligados pela Groq no plano gratuito em 2026. Padrões trocados para `openai/gpt-oss-120b` (texto) e
+  `qwen/qwen3.8-27b` (imagens). Modelo inexistente agora gera mensagem clara (`AI_MODEL_UNAVAILABLE`) e o pensamento
+  entre `<think>` dos modelos Qwen não chega ao usuário.
+- Ferramentas novas do assistente: `get_review`, `get_trends` e `get_patterns` (a tela de revisão já pedia
+  `get_review`, que não existia no Worker).
+- Logo: o dia como um arco sobre o horizonte, com o sol âmbar marcando o agora. Na barra lateral, no topo do celular,
+  nas telas de entrada e cadastro e no favicon.
+- Paleta: fundo verde-sálvia no tema claro e verde-tinta no escuro; item ativo do menu com barra de acento; rótulos
+  sem caixa-alta.
+
+**Testes:** 85 testes do Worker e 31 do frontend.
+

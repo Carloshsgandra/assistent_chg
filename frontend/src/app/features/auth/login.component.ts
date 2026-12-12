@@ -6,15 +6,16 @@ import { catchError, of } from 'rxjs';
 
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { LogoComponent } from '../../shared/logo.component';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, LogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './auth-layout.scss',
   template: `
     <aside class="statement" aria-hidden="true">
-      <span class="brand">Assistente CG</span>
+      <span class="brand"><app-logo [size]="34" /> Assistente CG</span>
       <blockquote>Motivação não é progresso. O que foi feito hoje?</blockquote>
       <span class="foot">Sua central de comando pessoal.</span>
     </aside>

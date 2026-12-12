@@ -1,6 +1,6 @@
 
 /* ==========================================================================
-   Tokens — minimalismo editorial: neutros quentes, um único acento discreto.
+   Tokens — papel de caderno verde-sálvia, tinta verde-floresta e um sol âmbar reservado à marca.
    ========================================================================== */
 :root {
   --font-ui: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -27,38 +27,44 @@
 
 :root,
 [data-theme='light'] {
-  --bg: #f7f6f3;
+  --bg: #f2f4f0;
   --surface: #ffffff;
-  --surface-2: #f1efea;
-  --border: #e4e1d9;
-  --border-strong: #cfcbc0;
-  --text: #1c1b19;
-  --text-2: #5c5a53;
-  --text-3: #8a877e;
+  --surface-2: #e9ede6;
+  --border: #dbe1d7;
+  --border-strong: #c3cbbf;
+  --text: #18201b;
+  --text-2: #4f5a52;
+  --text-3: #7d877f;
   --accent: #2f5d46;
-  --accent-hover: #264d3a;
-  --accent-soft: #e6eee9;
+  --accent-hover: #244a37;
+  --accent-soft: #e0ebe3;
+  --logo-tile: #24493a;
+  --logo-ink: #eef5ef;
+  --logo-sun: #f2b84b;
   --accent-text: #ffffff;
   --danger: #a5372c;
   --danger-soft: #f8e9e6;
   --success: #2f6b45;
   --focus: #2f5d46;
-  --shadow: 0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.05);
+  --shadow: 0 1px 2px rgb(24 32 27 / 0.05), 0 6px 20px rgb(24 32 27 / 0.05);
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: #121311;
-  --surface: #1a1b19;
-  --surface-2: #222420;
-  --border: #2c2e2a;
-  --border-strong: #3d403a;
-  --text: #ecebe6;
-  --text-2: #a9a79f;
-  --text-3: #7b7a73;
+  --bg: #0f1512;
+  --surface: #161e1a;
+  --surface-2: #1d2722;
+  --border: #27332c;
+  --border-strong: #37463d;
+  --text: #e8eee9;
+  --text-2: #a4b0a8;
+  --text-3: #74827a;
+  --logo-tile: #2a5541;
+  --logo-ink: #eef5ef;
+  --logo-sun: #f5c160;
   --accent: #7fb898;
   --accent-hover: #95c8aa;
-  --accent-soft: #1f2c25;
+  --accent-soft: #1d3127;
   --accent-text: #0f1a14;
   --danger: #e38677;
   --danger-soft: #2e1c19;
@@ -166,11 +172,9 @@ a {
 }
 
 .eyebrow {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .muted {

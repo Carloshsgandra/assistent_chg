@@ -4,18 +4,19 @@ import { Router, RouterLink } from '@angular/router';
 
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { LogoComponent } from '../../shared/logo.component';
 import { browserTimezone } from '../../core/ui/time';
 
 type Field = 'name' | 'email' | 'password';
 
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, LogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './auth-layout.scss',
   template: `
     <aside class="statement" aria-hidden="true">
-      <span class="brand">Assistente CG</span>
+      <span class="brand"><app-logo [size]="34" /> Assistente CG</span>
       <blockquote>Planejar é barato. Executar, revisar e corrigir é o que muda a vida.</blockquote>
       <span class="foot">Seus dados ficam no seu servidor.</span>
     </aside>
