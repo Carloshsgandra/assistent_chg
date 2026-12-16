@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable } from 'rxjs';
 
 import { toApiError } from '../../core/api/api-error';
 import { FinCategory, FinKind, FinanceApi, Tx, TxInput } from '../../core/data/finance';
@@ -62,13 +63,27 @@ import { DialogComponent } from '../../shared/dialog.component';
               </div>
             }
           </fieldset>
+          @if (!tx() && !form.controls.fixed.value) {
+            <div class="field full">
+              <label for="tx-count">Parcelas (o valor acima é o total)</label>
+              <input id="tx-count" type="number" min="1" max="60" step="1" inputmode="numeric" formControlName="installments"
+                [attr.aria-invalid]="form.controls.installments.invalid" />
+              @if (form.controls.installments.invalid) { <span class="error">De 1 a 60 parcelas.</span> }
+            </div>
+          }
           <div class="field full">
             <label for="tx-notes">Notas</label>
             <textarea id="tx-notes" formControlName="notes" maxlength="2000"></textarea>
           </div>
         </div>
         <div class="dialog-actions">
-          @if (tx()) { <button type="button" class="btn ghost danger-text" (click)="remove()" [disabled]="busy()">Excluir</button> }
+          @if (tx(); as current) {
+            <button type="button" class="btn ghost danger-text" (click)="remove()" [disabled]="busy()">Excluir</button>
+            @if (current.installmentGroup) {
+              <button type="button" class="btn ghost danger-text" (click)="remove(true)" [disabled]="busy()">Excluir esta e as próximas</button>
+            }
+            <button type="button" class="btn ghost" (click)="duplicate.emit(current)" [disabled]="busy()">Duplicar</button>
+          }
           <div class="right">
             <button type="button" class="btn ghost" (click)="closed.emit()">Cancelar</button>
             <button type="submit" class="btn primary" [disabled]="busy()">Salvar</button>
@@ -93,6 +108,9 @@ export class TxEditorComponent {
   readonly today = input.required<string>();
   readonly closed = output<void>();
   readonly saved = output<void>();
+  /** Lançamento usado como modelo ao duplicar. */
+  readonly template = input<Tx | null>(null);
+  readonly duplicate = output<Tx>();
 
   private readonly api = inject(FinanceApi);
   private readonly toast = inject(ToastService);
@@ -111,6 +129,7 @@ export class TxEditorComponent {
     paidAmount: [null as number | null, Validators.min(0.01)],
     paidDate: [''],
     notes: [''],
+    installments: [1, [Validators.required, Validators.min(1), Validators.max(60), Validators.pattern(/^\d+$/)]],
   });
 
   private readonly kind = signal<FinKind>('EXPENSE');
@@ -124,7 +143,10 @@ export class TxEditorComponent {
     });
     effect(() => {
       if (!this.open()) return;
-      const t = this.tx();
+      const current = this.tx();
+      const model = current ? null : this.template();
+      // Cópia nasce pendente, na data padrão.
+      const t = current ?? (model ? { ...model, dueDate: this.defaultDate(), paidDate: undefined, paidAmount: undefined } : null);
       this.error.set(null);
       this.form.reset({
         kind: t?.kind ?? 'EXPENSE',
@@ -137,6 +159,7 @@ export class TxEditorComponent {
         paidAmount: t?.paidAmount ?? null,
         paidDate: t?.paidDate ?? this.today(),
         notes: t?.notes ?? '',
+        installments: 1,
       });
       this.kind.set(t?.kind ?? 'EXPENSE');
     });
@@ -171,7 +194,13 @@ export class TxEditorComponent {
     const t = this.tx();
     this.busy.set(true);
     this.error.set(null);
-    (t ? this.api.updateTx(t.id, input) : this.api.createTx(input)).subscribe({
+    const count = t || v.fixed ? 1 : Number(v.installments);
+    const request: Observable<unknown> = t
+      ? this.api.updateTx(t.id, input)
+      : count > 1
+        ? this.api.createInstallments({ ...input, paidAmount: null }, count)
+        : this.api.createTx(input);
+    request.subscribe({
       next: () => {
         this.busy.set(false);
         this.toast.success(t ? 'Lançamento atualizado.' : 'Lançamento registrado.');
@@ -184,11 +213,12 @@ export class TxEditorComponent {
     });
   }
 
-  protected remove(): void {
+  protected remove(following = false): void {
     const t = this.tx();
-    if (!t || !confirm(`Excluir “${t.description}”? Isso não pode ser desfeito.`)) return;
+    const what = following ? 'esta parcela e as próximas de' : '';
+    if (!t || !confirm(`Excluir ${what} “${t.description}”? Isso não pode ser desfeito.`)) return;
     this.busy.set(true);
-    this.api.deleteTx(t.id).subscribe({
+    this.api.deleteTx(t.id, following).subscribe({
       next: () => {
         this.busy.set(false);
         this.toast.success('Lançamento excluído.');

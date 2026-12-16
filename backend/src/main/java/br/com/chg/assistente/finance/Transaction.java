@@ -52,6 +52,13 @@ public class Transaction extends OwnedEntity {
 
 	private String notes;
 
+	/** Identificador enviado pelo cliente para não duplicar um lançamento reenviado. */
+	@Column(name = "client_ref", length = 64)
+	private String clientRef;
+
+	@Column(name = "installment_group")
+	private UUID installmentGroup;
+
 	protected Transaction() {
 	}
 
@@ -75,6 +82,18 @@ public class Transaction extends OwnedEntity {
 		return t;
 	}
 
+	void setClientRef(String clientRef) {
+		this.clientRef = clientRef;
+	}
+
+	void setInstallmentGroup(UUID group) {
+		this.installmentGroup = group;
+	}
+
+	public UUID getInstallmentGroup() {
+		return installmentGroup;
+	}
+
 	void apply(FinanceDtos.TransactionRequest r) {
 		this.kind = r.kind();
 		this.description = r.description().trim();
@@ -89,6 +108,10 @@ public class Transaction extends OwnedEntity {
 		else {
 			unpay();
 		}
+	}
+
+	void setCategoryId(UUID categoryId) {
+		this.categoryId = categoryId;
 	}
 
 	void pay(BigDecimal value, LocalDate date) {

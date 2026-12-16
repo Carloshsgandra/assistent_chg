@@ -20,6 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.chg.assistente.finance.FinanceDtos.BudgetLimit;
 import br.com.chg.assistente.finance.FinanceDtos.BudgetRequest;
+import br.com.chg.assistente.finance.FinanceDtos.BulkRequest;
+import br.com.chg.assistente.finance.FinanceDtos.BulkResult;
+import br.com.chg.assistente.finance.FinanceDtos.InstallmentRequest;
+import br.com.chg.assistente.finance.QuickDtos.NewShortcutKey;
+import br.com.chg.assistente.finance.QuickDtos.ShortcutKeyRequest;
+import br.com.chg.assistente.finance.QuickDtos.ShortcutKeyResponse;
 import br.com.chg.assistente.finance.FinanceDtos.CategoryRequest;
 import br.com.chg.assistente.finance.FinanceDtos.CategoryResponse;
 import br.com.chg.assistente.finance.FinanceDtos.DebtPaymentRequest;
@@ -45,15 +51,18 @@ public class FinanceController {
 	private final DebtService debts;
 	private final SavingsService savings;
 	private final FinanceSummaryService summaries;
+	private final ShortcutKeyService shortcutKeys;
 
 	FinanceController(CategoryService categories, TransactionService transactions, BudgetService budgets,
-			DebtService debts, SavingsService savings, FinanceSummaryService summaries) {
+			DebtService debts, SavingsService savings, FinanceSummaryService summaries,
+			ShortcutKeyService shortcutKeys) {
 		this.categories = categories;
 		this.transactions = transactions;
 		this.budgets = budgets;
 		this.debts = debts;
 		this.savings = savings;
 		this.summaries = summaries;
+		this.shortcutKeys = shortcutKeys;
 	}
 
 	@GetMapping("/summary")
@@ -121,8 +130,46 @@ public class FinanceController {
 
 	@DeleteMapping("/transactions/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void deleteTransaction(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-		transactions.delete(CurrentUser.id(jwt), id);
+	public void deleteTransaction(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+			@RequestParam(defaultValue = "false") boolean following) {
+		if (following) {
+			transactions.deleteFollowing(CurrentUser.id(jwt), id);
+		}
+		else {
+			transactions.delete(CurrentUser.id(jwt), id);
+		}
+	}
+
+	@PostMapping("/transactions/installments")
+	@ResponseStatus(HttpStatus.CREATED)
+	public List<TransactionResponse> createInstallments(@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody InstallmentRequest request) {
+		return transactions.createInstallments(CurrentUser.id(jwt), request);
+	}
+
+	@PostMapping("/transactions/bulk")
+	public BulkResult bulk(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody BulkRequest request) {
+		return transactions.bulk(CurrentUser.id(jwt), request);
+	}
+
+	// Chaves do widget/atalho
+
+	@GetMapping("/shortcut-keys")
+	public List<ShortcutKeyResponse> shortcutKeys(@AuthenticationPrincipal Jwt jwt) {
+		return shortcutKeys.list(CurrentUser.id(jwt));
+	}
+
+	@PostMapping("/shortcut-keys")
+	@ResponseStatus(HttpStatus.CREATED)
+	public NewShortcutKey createShortcutKey(@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody ShortcutKeyRequest request) {
+		return shortcutKeys.create(CurrentUser.id(jwt), request.name());
+	}
+
+	@DeleteMapping("/shortcut-keys/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void revokeShortcutKey(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+		shortcutKeys.revoke(CurrentUser.id(jwt), id);
 	}
 
 	@PostMapping("/transactions/{id}/pay")

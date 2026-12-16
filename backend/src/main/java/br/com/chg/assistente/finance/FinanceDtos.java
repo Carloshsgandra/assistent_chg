@@ -55,7 +55,25 @@ public final class FinanceDtos {
 	/** status: PAID, PENDING ou OVERDUE (pendente com data já passada). */
 	public record TransactionResponse(UUID id, FinKind kind, String description, BigDecimal amount, LocalDate dueDate,
 			BigDecimal paidAmount, LocalDate paidDate, String status, UUID categoryId, String categoryName,
-			boolean fixed, UUID debtId, String notes) {
+			boolean fixed, UUID debtId, String notes, UUID installmentGroup) {
+	}
+
+	/** {@code transaction.amount} é o valor total da compra, dividido em {@code count} parcelas mensais. */
+	public record InstallmentRequest(@NotNull(message = "Informe o lançamento.") @Valid TransactionRequest transaction,
+			@Min(value = 2, message = "De 2 a 60 parcelas.") @Max(value = 60, message = "De 2 a 60 parcelas.") int count) {
+	}
+
+	public enum BulkAction {
+		PAY, UNPAY, DELETE, CATEGORIZE
+	}
+
+	public record BulkRequest(
+			@NotNull @Size(min = 1, max = 200, message = "Selecione de 1 a 200 lançamentos.") List<@NotNull UUID> ids,
+			@NotNull(message = "Escolha a ação.") BulkAction action,
+			UUID categoryId) {
+	}
+
+	public record BulkResult(int affected) {
 	}
 
 	public record BudgetLimit(@NotNull(message = "Informe a categoria.") UUID categoryId,

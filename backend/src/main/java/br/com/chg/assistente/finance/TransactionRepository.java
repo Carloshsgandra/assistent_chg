@@ -12,6 +12,13 @@ interface TransactionRepository extends JpaRepository<Transaction, UUID> {
 
 	Optional<Transaction> findByIdAndUserId(UUID id, UUID userId);
 
+	List<Transaction> findByUserIdAndIdIn(UUID userId, List<UUID> ids);
+
+	Optional<Transaction> findByUserIdAndClientRef(UUID userId, String clientRef);
+
+	List<Transaction> findByUserIdAndInstallmentGroupAndDueDateGreaterThanEqual(UUID userId, UUID installmentGroup,
+			LocalDate from);
+
 	List<Transaction> findByUserIdAndDueDateBetweenOrderByDueDateAscCreatedAtAsc(UUID userId, LocalDate from,
 			LocalDate to);
 

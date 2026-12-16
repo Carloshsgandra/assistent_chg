@@ -11,10 +11,11 @@ import { AccountService } from '../../core/users/account.service';
 import { PushSettingsComponent } from './push-settings.component';
 import { SystemStatusComponent } from './system-status.component';
 import { TelegramSettingsComponent } from './telegram-settings.component';
+import { WidgetSettingsComponent } from './widget-settings.component';
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule, TelegramSettingsComponent, PushSettingsComponent, SystemStatusComponent],
+  imports: [ReactiveFormsModule, TelegramSettingsComponent, PushSettingsComponent, SystemStatusComponent, WidgetSettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',

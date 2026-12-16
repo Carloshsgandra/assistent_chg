@@ -423,3 +423,10 @@ Análise de longevidade em `docs/MANUTENCAO.md`. O que mudou:
 **Testes:** 94 testes do Worker (5 novos: troca automática de modelo e volta, escolha de modelo, saúde do sistema,
 fechamento do dia, backup no Telegram) e 31 do frontend. Tela de saúde do sistema conferida no navegador.
 
+
+## Lançamentos e widget do iPhone (2026-12-16)
+
+- Parcelamento (2 a 60), duplicar, excluir parcela e seguintes, ações em lote, busca e exportação CSV.
+- Widget para o app Scriptable (`frontend/public/widget/assistente-cg.js`), instalado em Configurações.
+- API `/api/quick/*` autenticada por chave própria (`X-Atalho-Key`, só o hash no banco). Migration V8.
+- Só no backend Spring Boot; o `worker/` (Cloudflare) não recebeu estas funções.

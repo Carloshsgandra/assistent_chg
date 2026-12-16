@@ -33,6 +33,16 @@ export interface Tx {
   fixed: boolean;
   debtId?: string;
   notes?: string;
+  installmentGroup?: string;
+}
+
+export type BulkAction = 'PAY' | 'UNPAY' | 'DELETE' | 'CATEGORIZE';
+
+export interface ShortcutKey {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt?: string;
 }
 
 export interface TxInput {
@@ -165,8 +175,28 @@ export class FinanceApi {
   updateTx(id: string, input: TxInput): Observable<Tx> {
     return this.http.put<Tx>(`${this.base}/transactions/${id}`, input);
   }
-  deleteTx(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.base}/transactions/${id}`);
+  deleteTx(id: string, following = false): Observable<void> {
+    return this.http.delete<void>(`${this.base}/transactions/${id}`, { params: { following } });
+  }
+  createInstallments(transaction: TxInput, count: number): Observable<Tx[]> {
+    return this.http.post<Tx[]>(`${this.base}/transactions/installments`, { transaction, count });
+  }
+  bulk(ids: string[], action: BulkAction, categoryId?: string | null): Observable<{ affected: number }> {
+    return this.http.post<{ affected: number }>(`${this.base}/transactions/bulk`, {
+      ids,
+      action,
+      categoryId: categoryId || null,
+    });
+  }
+
+  shortcutKeys(): Observable<ShortcutKey[]> {
+    return this.http.get<ShortcutKey[]>(`${this.base}/shortcut-keys`);
+  }
+  createShortcutKey(name: string): Observable<{ id: string; name: string; key: string }> {
+    return this.http.post<{ id: string; name: string; key: string }>(`${this.base}/shortcut-keys`, { name });
+  }
+  revokeShortcutKey(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/shortcut-keys/${id}`);
   }
   pay(id: string, amount?: number | null, date?: string | null): Observable<Tx> {
     return this.http.post<Tx>(`${this.base}/transactions/${id}/pay`, { amount: amount || null, date: date || null });

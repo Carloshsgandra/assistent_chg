@@ -1,7 +1,10 @@
 package br.com.chg.assistente.finance;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -9,6 +12,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.chg.assistente.finance.FinanceDtos.BulkRequest;
+import br.com.chg.assistente.finance.FinanceDtos.BulkResult;
+import br.com.chg.assistente.finance.FinanceDtos.InstallmentRequest;
 import br.com.chg.assistente.finance.FinanceDtos.PayRequest;
 import br.com.chg.assistente.finance.FinanceDtos.TransactionRequest;
 import br.com.chg.assistente.finance.FinanceDtos.TransactionResponse;
@@ -62,6 +68,83 @@ public class TransactionService {
 	@Transactional
 	public void delete(UUID userId, UUID id) {
 		transactions.delete(require(userId, id));
+	}
+
+	/** Exclui esta parcela e as seguintes da mesma compra. */
+	@Transactional
+	public void deleteFollowing(UUID userId, UUID id) {
+		Transaction t = require(userId, id);
+		if (t.getInstallmentGroup() == null) {
+			transactions.delete(t);
+			return;
+		}
+		transactions.deleteAll(transactions.findByUserIdAndInstallmentGroupAndDueDateGreaterThanEqual(userId,
+				t.getInstallmentGroup(), t.getDueDate()));
+	}
+
+	@Transactional
+	public List<TransactionResponse> createInstallments(UUID userId, InstallmentRequest request) {
+		TransactionRequest base = request.transaction();
+		validate(userId, base);
+		int count = request.count();
+		BigDecimal total = base.amount();
+		BigDecimal part = total.divide(BigDecimal.valueOf(count), 2, RoundingMode.DOWN);
+		if (part.signum() == 0) {
+			throw ApiException.badRequest("INSTALLMENT_TOO_SMALL", "O valor é pequeno demais para essa quantidade.");
+		}
+		// Os centavos que sobram da divisão vão para a primeira parcela.
+		BigDecimal first = total.subtract(part.multiply(BigDecimal.valueOf(count - 1L)));
+		UUID group = UUID.randomUUID();
+		List<Transaction> created = new ArrayList<>(count);
+		for (int i = 0; i < count; i++) {
+			String suffix = " (" + (i + 1) + "/" + count + ")";
+			String name = base.description().trim();
+			name = name.substring(0, Math.min(name.length(), 160 - suffix.length())) + suffix;
+			boolean paid = i == 0 && base.paidDate() != null;
+			Transaction t = new Transaction(userId,
+					new TransactionRequest(base.kind(), name, i == 0 ? first : part, base.dueDate().plusMonths(i),
+							base.categoryId(), false, base.notes(), null, paid ? base.paidDate() : null));
+			t.setInstallmentGroup(group);
+			created.add(t);
+		}
+		Map<UUID, Category> cats = categories.byId(userId);
+		LocalDate today = users.today(userId);
+		return transactions.saveAll(created).stream().map(t -> toResponse(t, cats, today)).toList();
+	}
+
+	/** Ação em vários lançamentos: tudo ou nada. */
+	@Transactional
+	public BulkResult bulk(UUID userId, BulkRequest request) {
+		List<UUID> ids = request.ids().stream().distinct().toList();
+		List<Transaction> found = transactions.findByUserIdAndIdIn(userId, ids);
+		if (found.size() != ids.size()) {
+			throw ApiException.notFound("TRANSACTION_NOT_FOUND", "Lançamento não encontrado.");
+		}
+		LocalDate today = users.today(userId);
+		int affected = 0;
+		for (Transaction t : found) {
+			switch (request.action()) {
+				case PAY -> {
+					if (t.isPaid()) {
+						continue;
+					}
+					t.pay(t.getAmount(), today);
+				}
+				case UNPAY -> {
+					if (!t.isPaid()) {
+						continue;
+					}
+					t.unpay();
+				}
+				case DELETE -> transactions.delete(t);
+				case CATEGORIZE -> {
+					categories.requireCompatible(userId, request.categoryId(), t.getKind());
+					t.setCategoryId(request.categoryId());
+				}
+			}
+			affected++;
+		}
+		return new BulkResult(affected);
 	}
 
 	@Transactional
@@ -139,6 +222,6 @@ public class TransactionService {
 		Category c = t.getCategoryId() == null ? null : cats.get(t.getCategoryId());
 		return new TransactionResponse(t.getId(), t.getKind(), t.getDescription(), t.getAmount(), t.getDueDate(),
 				t.getPaidAmount(), t.getPaidDate(), status, t.getCategoryId(), c == null ? null : c.getName(),
-				t.isFixed(), t.getDebtId(), t.getNotes());
+				t.isFixed(), t.getDebtId(), t.getNotes(), t.getInstallmentGroup());
 	}
 }

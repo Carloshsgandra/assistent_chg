@@ -72,6 +72,9 @@ public class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/config").permitAll()
 				.requestMatchers("/actuator/health", "/error").permitAll()
+				// Widget/atalho: autenticado no próprio controller pela chave do cabeçalho X-Atalho-Key.
+				.requestMatchers(HttpMethod.GET, "/api/quick/overview").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/quick/entries").permitAll()
 				// Arquivos do frontend e rotas do Angular (só existem na imagem de produção); nunca /api.
 				.requestMatchers(SecurityConfig::isFrontendRequest).permitAll()
 				.anyRequest().authenticated())
