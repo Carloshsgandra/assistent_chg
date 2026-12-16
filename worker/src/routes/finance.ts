@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from '../lib/http';
-import { ApiError, json, newId, noContent, nowIso, pathId, readJson, type AppContext } from '../lib/http';
+import { ApiError, isUuid, json, newId, noContent, nowIso, pathId, readJson, type AppContext } from '../lib/http';
 import { addDays, addMonths, firstDay, isValidMonth, lastDay, monthOf, monthsBetween, sameDayIn, todayIn }
   from '../lib/dates';
 import { fromCents } from '../lib/money';
@@ -27,7 +27,7 @@ interface CategoryRow { id: string; name: string; kind: Kind; archived: number }
 export interface TxRow {
   id: string; kind: Kind; description: string; amount_cents: number; due_date: string; paid_cents: number | null;
   paid_date: string | null; category_id: string | null; fixed: number; debt_id: string | null;
-  source_id: string | null; notes: string | null;
+  source_id: string | null; notes: string | null; installment_group?: string | null;
 }
 interface DebtRow {
   id: string; creditor: string; description: string | null; original_cents: number; balance_cents: number;
@@ -68,6 +68,7 @@ function txResponse(t: TxRow, cats: Map<string, CategoryRow>, todayDate: string)
     id: t.id, kind: t.kind, description: t.description, amount: fromCents(t.amount_cents), dueDate: t.due_date,
     paidAmount: fromCents(t.paid_cents), paidDate: t.paid_date, status, categoryId: t.category_id,
     categoryName: cat?.name ?? null, fixed: t.fixed === 1, debtId: t.debt_id, notes: t.notes,
+    installmentGroup: t.installment_group ?? null,
   };
 }
 
@@ -149,6 +150,88 @@ function readTransaction(v: Validator): TxInput {
   v.done();
   return { kind: kind!, description: description!.trim(), amount: amount!, dueDate: dueDate!, categoryId, fixed,
     notes: clean(notes), paidAmount, paidDate };
+}
+
+const MAX_BULK = 200;
+const BULK_ACTIONS = ['PAY', 'UNPAY', 'DELETE', 'CATEGORIZE'] as const;
+
+/** transaction.amount é o total da compra, dividido em count parcelas mensais. */
+function readInstallments(raw: unknown): { tx: TxInput; count: number } {
+  const v = Validator.of(raw);
+  const count = v.int('count', { required: 'Informe as parcelas.', min: 2, max: 60, msg: 'De 2 a 60 parcelas.' });
+  const inner = v.raw('transaction');
+  if (inner === null || typeof inner !== 'object') v.fail('transaction', 'Informe o lançamento.');
+  v.done();
+  return { tx: readTransaction(Validator.of(inner)), count: count! };
+}
+
+async function createInstallments(c: AppContext, r: TxInput, count: number) {
+  const part = Math.floor(r.amount / count);
+  if (part === 0) {
+    throw ApiError.badRequest('INSTALLMENT_TOO_SMALL', 'O valor é pequeno demais para essa quantidade.');
+  }
+  const group = newId();
+  const rows = Array.from({ length: count }, (_, i) => {
+    const suffix = ` (${i + 1}/${count})`;
+    return {
+      id: newId(),
+      description: r.description.slice(0, 160 - suffix.length) + suffix,
+      // Os centavos que sobram da divisão vão para a primeira parcela.
+      amount: i === 0 ? r.amount - part * (count - 1) : part,
+      due: sameDayIn(r.dueDate, addMonths(monthOf(r.dueDate), i)),
+      paid: i === 0 && r.paidDate !== null ? r.paidDate : null,
+    };
+  });
+  const now = nowIso();
+  // Uma única instrução: o plano gratuito limita as consultas por requisição.
+  await c.env.DB.prepare(
+    `INSERT INTO fin_transactions (id, user_id, kind, description, amount_cents, due_date, paid_cents, paid_date,
+      category_id, fixed, notes, installment_group, created_at, updated_at)
+     SELECT value ->> 'id', ?1, ?2, value ->> 'description', value ->> 'amount', value ->> 'due',
+       CASE WHEN value ->> 'paid' IS NULL THEN NULL ELSE value ->> 'amount' END, value ->> 'paid',
+       ?3, 0, ?4, ?5, ?6, ?6 FROM json_each(?7) ORDER BY key`,
+  ).bind(c.get('userId'), r.kind, r.categoryId, r.notes, group, now, JSON.stringify(rows)).run();
+  const { results } = await c.env.DB.prepare(
+    'SELECT * FROM fin_transactions WHERE user_id = ? AND installment_group = ? ORDER BY due_date',
+  ).bind(c.get('userId'), group).all<TxRow>();
+  const cats = await categoryMap(c);
+  const t0 = await today(c);
+  return results.map((t) => txResponse(t, cats, t0));
+}
+
+/** Ação em vários lançamentos: tudo ou nada (uma instrução só). */
+async function bulk(c: AppContext, raw: unknown) {
+  const v = Validator.of(raw);
+  const action = v.oneOf('action', BULK_ACTIONS, 'Escolha a ação.');
+  const categoryId = v.uuid('categoryId');
+  const list = v.raw('ids');
+  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_BULK
+    || !list.every((x) => typeof x === 'string' && isUuid(x))) {
+    v.fail('ids', 'Selecione de 1 a 200 lançamentos.');
+  }
+  v.done();
+  const ids = [...new Set((list as string[]).map((x) => x.toLowerCase()))];
+  const json_ = JSON.stringify(ids);
+  const mine = 'user_id = ? AND id IN (SELECT value FROM json_each(?))';
+  const { results: found } = await c.env.DB.prepare(`SELECT kind FROM fin_transactions WHERE ${mine}`)
+    .bind(c.get('userId'), json_).all<{ kind: Kind }>();
+  if (found.length !== ids.length) throw ApiError.notFound('TRANSACTION_NOT_FOUND', 'Lançamento não encontrado.');
+  if (action === 'CATEGORIZE') {
+    for (const kind of new Set(found.map((t) => t.kind))) await requireCompatible(c, categoryId, kind);
+  }
+  const now = nowIso();
+  const where = [c.get('userId'), json_] as const;
+  const stmt = action === 'DELETE'
+    ? c.env.DB.prepare(`DELETE FROM fin_transactions WHERE ${mine}`).bind(...where)
+    : action === 'PAY'
+      ? c.env.DB.prepare(`UPDATE fin_transactions SET paid_cents = amount_cents, paid_date = ?, updated_at = ?
+          WHERE paid_date IS NULL AND ${mine}`).bind(await today(c), now, ...where)
+      : action === 'UNPAY'
+        ? c.env.DB.prepare(`UPDATE fin_transactions SET paid_cents = NULL, paid_date = NULL, updated_at = ?
+            WHERE paid_date IS NOT NULL AND ${mine}`).bind(now, ...where)
+        : c.env.DB.prepare(`UPDATE fin_transactions SET category_id = ?, updated_at = ? WHERE ${mine}`)
+          .bind(categoryId, now, ...where);
+  return { affected: (await stmt.run()).meta.changes };
 }
 
 async function validateTx(c: AppContext, r: TxInput) {
@@ -561,6 +644,14 @@ export function registerFinanceRoutes(app: App) {
     return json(await txOut(c, await insertTx(c, r)), 201);
   });
 
+  app.post('/api/finance/transactions/installments', async (c) => {
+    const { tx, count } = readInstallments(await readJson(c));
+    await validateTx(c, tx);
+    return json(await createInstallments(c, tx, count), 201);
+  });
+
+  app.post('/api/finance/transactions/bulk', async (c) => json(await bulk(c, await readJson(c))));
+
   app.put('/api/finance/transactions/:id', async (c) => {
     const id = pathId(c);
     const r = readTransaction(Validator.of(await readJson(c)));
@@ -577,8 +668,14 @@ export function registerFinanceRoutes(app: App) {
 
   app.delete('/api/finance/transactions/:id', async (c) => {
     const id = pathId(c);
-    await requireTx(c, id);
-    await c.env.DB.prepare('DELETE FROM fin_transactions WHERE id = ?').bind(id).run();
+    const t = await requireTx(c, id);
+    if (c.req.query('following') === 'true' && t.installment_group) {
+      await c.env.DB.prepare(
+        'DELETE FROM fin_transactions WHERE user_id = ? AND installment_group = ? AND due_date >= ?',
+      ).bind(c.get('userId'), t.installment_group, t.due_date).run();
+    } else {
+      await c.env.DB.prepare('DELETE FROM fin_transactions WHERE id = ?').bind(id).run();
+    }
     return noContent();
   });
 

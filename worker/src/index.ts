@@ -11,6 +11,7 @@ import { registerFocusRoutes } from './routes/focus';
 import { registerLifeRoutes } from './routes/life';
 import { registerImageRoutes } from './routes/images';
 import { cleanupPush, registerPushRoutes, sendPushReminders } from './routes/push';
+import { registerQuickRoutes } from './routes/quick';
 import { registerReportRoutes } from './routes/reports';
 import { registerReviewRoutes } from './routes/reviews';
 import { registerStudyRoutes } from './routes/studies';
@@ -57,6 +58,7 @@ app.get('/api/health', (c) => json({ status: 'UP' }));
 
 registerAuthRoutes(app);
 registerFinanceRoutes(app);
+registerQuickRoutes(app);
 registerTaskRoutes(app);
 registerGoalRoutes(app);
 registerImageRoutes(app);

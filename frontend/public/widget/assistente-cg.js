@@ -17,7 +17,7 @@ function parseAmount(text) {
 async function api(path, key, body) {
   const req = new Request(BASE + '/api/quick/' + path);
   req.headers = { 'X-Atalho-Key': key, 'Content-Type': 'application/json' };
-  // O plano gratuito do Render adormece: a primeira chamada pode levar mais de um minuto.
+  // Fora do widget espera mais, para redes lentas.
   req.timeoutInterval = config.runsInWidget ? 20 : 120;
   if (body) {
     req.method = 'POST';

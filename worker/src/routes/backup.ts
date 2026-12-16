@@ -7,6 +7,7 @@ import { exportEvents, exportHabits } from './agenda';
 import { requireAuth, userResponse } from './auth';
 import { exportCareer } from './career';
 import { exportFinance } from './finance';
+import { exportShortcutKeys } from './quick';
 import { exportFocus } from './focus';
 import { listGoals } from './goals';
 import { exportLife } from './life';
@@ -36,6 +37,7 @@ export async function buildExport(env: Env, userId: string) {
     habits: await exportHabits(env.DB, userId),
     goals: await listGoals(env.DB, userId, null, null),
     finance: await exportFinance(userContext(env, userId)),
+    shortcutKeys: await exportShortcutKeys(env.DB, userId),
     journal: life.journal,
     decisions: life.decisions,
     health: life.health,
